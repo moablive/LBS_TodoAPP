@@ -551,6 +551,25 @@ para consulta e rollback (no `docker-compose.yml` basta voltar o `build` para `a
 - **Testes**: `cd apps/backend-rs && cargo test` (28 unitários: JWT, ICS, SSRF, export, datas); `cargo clippy -- -D warnings`.
 - Diferença de comportamento: dado inválido responde `400 validation_error` (o Node respondia 500).
 
+## 📝 Notas (ex-NotesAPP, integrado em 02/12/2026)
+
+O NotesAPP virou a 4ª visão do seletor do TodoAPP (Lista, Calendário, Kanban, **Notas**, atalho ⌘⌃4). Mesmo login do
+LoginHUB (app 4), mesmo banco, mesmo backend e mesmo bot — sem containers novos.
+
+- **Banco**: tabelas `notes`, `note_folders`, `note_workspaces`, `note_labels`, `note_label_map`, `note_links` e
+  `note_reminder_settings` (migrações `0004`/`0005`). Os dados vieram do banco `notesapp` por
+  `~/sh/notes-migrar-dados.sh`, que remapeia o dono pelo e-mail no LoginHUB (a mesma pessoa é um id por app: 29 no app 11,
+  95 no app 4). Idempotente; o banco `notesapp` não é alterado.
+- **API** (`/api/...`): `notes` (+ `/links`, `/trash`, `/:id/backlinks`, `/restore`, `/permanent`, `/trash/empty`, `/reorder`),
+  `note-folders`, `note-workspaces` e `note-reminders`. Push, Telegram e usuário reaproveitam as rotas do Todo.
+- **Lembretes de nota**: varredor no backend (push, a cada minuto, janela de 1 h, dedupe por `reminder_sent_at`) e aviso por
+  Telegram no cron do bot (dedupe por `telegram_reminder_sent_at`).
+- **Bot**: `/nota <texto>`, `/notas`, `/buscar <termo>` e `/workspaces`.
+- **Frontend**: `components/notas/` (Tiptap, árvore, workspaces, grafo), carregado sob demanda.
+- As rotas `/links` e `/:id/backlinks` do NotesAPP em Node nunca funcionaram (liam um `telegramId` que ninguém definia);
+  no Rust funcionam.
+- O domínio do NotesAPP foi desligado por decisão do dono; o app antigo não é mais usado.
+
 ## 🔥 Hot reload (modo dev)
 
 Em produção o front é build estático servido por nginx e o backend roda o
