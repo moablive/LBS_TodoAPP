@@ -9,7 +9,7 @@ use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
-use crate::{api, handlers};
+use crate::{api, handlers, notas};
 
 /// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
 pub async fn handle_update(app: Arc<App>, update: Update) {
@@ -162,6 +162,10 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
         ("📝 Adicionar Tarefa", _) => wizard::entrar(app, chat, tg, Cena::AddTask).await,
         ("❌ Remover Tarefa", _) => wizard::entrar(app, chat, tg, Cena::RemoveTask).await,
         ("🎤 Reunião por Áudio", _) | (_, "/reuniao") => wizard::entrar(app, chat, tg, Cena::Meeting).await,
+        ("📝 Minhas Notas", _) | (_, "/notas") => notas::listar(app, chat, tg).await,
+        ("🗂️ Meus Workspaces", _) | (_, "/workspaces") => notas::workspaces(app, chat, tg).await,
+        (_, "/nota") => notas::criar(app, chat, tg, &texto).await,
+        (_, "/buscar") => notas::buscar(app, chat, tg, &texto).await,
         (_, "/add") => handlers::adicionar(app, chat, tg, &texto).await,
         (_, "/remove") => handlers::remover(app, chat, tg, &texto).await,
         (_, "/start") => start(app, chat, tg).await,

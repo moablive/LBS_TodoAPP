@@ -120,6 +120,7 @@ impl App {
             linha("📁 Nova Lista", Some("📂 Minhas Listas")),
             linha("📝 Adicionar Tarefa", Some("❌ Remover Tarefa")),
             linha("🎤 Reunião por Áudio", None),
+            linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")),
         ];
         if self.no_moabinhoia() {
             linhas.push(linha(BOTAO_CASA, None));

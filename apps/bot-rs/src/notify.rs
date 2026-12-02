@@ -164,7 +164,7 @@ fn resumo(settings: &ReminderSettings, tarefas: &[Task], rotulo: &str, agora: Na
 
 // ── desligados por arquivo ──────────────────────────────────────────────────
 
-fn notificacao_ligada(arquivo: &str, telegram_id: &str) -> bool {
+pub(crate) fn notificacao_ligada(arquivo: &str, telegram_id: &str) -> bool {
     let Ok(conteudo) = std::fs::read_to_string(arquivo) else { return true };
     match serde_json::from_str::<Vec<String>>(&conteudo) {
         Ok(desligados) => !desligados.iter().collect::<HashSet<_>>().contains(&telegram_id.to_string()),
@@ -194,6 +194,9 @@ pub async fn executar(app: Arc<App>) {
 }
 
 async fn rodada(app: &App) -> Result<()> {
+    if let Err(e) = crate::notas::lembretes(app).await {
+        tracing::error!("Erro no lembrete de notas: {e:#}");
+    }
     let usuarios = app.db.all_bot_users().await?;
     for u in usuarios {
         if let Err(e) = processar(app, &u).await {

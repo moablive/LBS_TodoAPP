@@ -9,6 +9,10 @@ mod calendars;
 mod feed;
 mod groups;
 mod integrations;
+mod note_folders;
+mod note_reminders;
+pub mod note_workspaces;
+mod notes;
 mod prefs;
 mod push;
 mod reminders;
@@ -32,6 +36,10 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
         .nest("/prefs", prefs::router())
         .nest("/integrations", integrations::router())
         .nest("/calendars", calendars::router())
+        .nest("/notes", notes::router())
+        .nest("/note-folders", note_folders::router())
+        .nest("/note-workspaces", note_workspaces::router())
+        .nest("/note-reminders", note_reminders::router())
         .layer(from_fn_with_state(state.clone(), require_auth));
 
     let bot = bot::router()

@@ -44,3 +44,34 @@ pub async fn send(state: &AppState, endpoint: &str, p256dh: &str, auth: &str, pa
     }
     Ok(true)
 }
+
+/// Envia a todos os aparelhos do usuário e apaga as assinaturas mortas (404/410).
+/// Devolve quantos receberam.
+pub async fn send_to_user(state: &AppState, user_id: &str, payload: &[u8]) -> usize {
+    if !state.config.push_configured() {
+        return 0;
+    }
+    let subs: Vec<(String, String, String)> =
+        match sqlx::query_as("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_all(&state.db)
+            .await
+        {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!(error = %e, "não consegui listar as assinaturas de push");
+                return 0;
+            }
+        };
+    let mut delivered = 0;
+    for (endpoint, p256dh, auth) in subs {
+        match send(state, &endpoint, &p256dh, &auth, payload).await {
+            Ok(true) => delivered += 1,
+            Ok(false) => {
+                let _ = sqlx::query("DELETE FROM push_subscriptions WHERE endpoint = $1").bind(&endpoint).execute(&state.db).await;
+            }
+            Err(e) => tracing::warn!(error = %e, "falha ao enviar push"),
+        }
+    }
+    delivered
+}

@@ -6,6 +6,8 @@ pub mod config;
 pub mod error;
 pub mod ics;
 pub mod models;
+pub mod notes_models;
+pub mod notes_reminders;
 pub mod push;
 pub mod routes;
 pub mod state;

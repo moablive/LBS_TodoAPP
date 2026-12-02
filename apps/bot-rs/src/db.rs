@@ -10,7 +10,7 @@ use sqlx::{PgPool, Row};
 
 #[derive(Clone)]
 pub struct Db {
-    pool: PgPool,
+    pub(crate) pool: PgPool,
 }
 
 #[derive(Debug, Clone)]

@@ -37,7 +37,7 @@ pub fn parse_data_do_comando(s: &str) -> Option<NaiveDateTime> {
         .map(|d| d.and_time(NaiveTime::MIN))
 }
 
-fn argumentos<'a>(texto: &'a str, comando: &str) -> &'a str {
+pub(crate) fn argumentos<'a>(texto: &'a str, comando: &str) -> &'a str {
     let resto = texto.trim_start().strip_prefix(comando).unwrap_or(texto);
     // `/add@MeuBot descrição`: descarta o @menção colado ao comando.
     let resto = match resto.strip_prefix('@') {
