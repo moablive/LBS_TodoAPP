@@ -1,0 +1,219 @@
+//! Roteamento dos updates: vínculo híbrido → autenticação → wizard ativo →
+//! botões do menu e comandos. Equivale ao `index.ts` + `auth.ts` do bot em TS.
+
+use std::sync::Arc;
+
+use anyhow::Result;
+use teloxide::prelude::*;
+use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
+
+use crate::app::App;
+use crate::wizard::{self, Cena, Entrada};
+use crate::{api, handlers};
+
+/// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
+pub async fn handle_update(app: Arc<App>, update: Update) {
+    let chat = match &update.kind {
+        UpdateKind::Message(m) => m.chat.id.0,
+        UpdateKind::CallbackQuery(q) => q.message.as_ref().map_or(q.from.id.0 as i64, |m| m.chat().id.0),
+        _ => return,
+    };
+
+    // Um update por vez em cada chat: o wizard depende da ordem.
+    let trava = app.lock_do_chat(chat);
+    let _guarda = trava.lock().await;
+
+    let resultado = match update.kind {
+        UpdateKind::Message(m) => on_message(&app, m).await,
+        UpdateKind::CallbackQuery(q) => on_callback(&app, q).await,
+        _ => Ok(()),
+    };
+    if let Err(e) = resultado {
+        tracing::error!("[bot] erro ao processar update: {e:#}");
+    }
+}
+
+/// Vínculo híbrido: `/start <passe>` vindo do deep link emitido no app.
+///
+/// Vem ANTES do `auth` de propósito: quem chega por aqui ainda não tem vínculo
+/// — é o que veio criar. A autenticação de verdade (com 2FA) já aconteceu no PC.
+fn passe_do_start(texto: &str) -> Option<&str> {
+    let resto = texto.strip_prefix("/start")?;
+    // exige separador: "/startx" não é o comando
+    if !resto.starts_with(char::is_whitespace) {
+        return None;
+    }
+    resto.split_whitespace().next()
+}
+
+async fn vincular(app: &App, msg: &Message, passe: &str, tg: i64) -> Result<()> {
+    let chat = msg.chat.id;
+    let telegram_id = tg.to_string();
+    match api::consumir_passe_de_vinculo(&app.http, &app.cfg, passe, &telegram_id).await {
+        Ok(loginhub_id) => {
+            app.marcar_vinculado(&telegram_id);
+            // O passe some do chat: já morreu no consumo, mas deixá-lo à vista
+            // convida a reenviar e a receber "não vale mais" sem entender.
+            let _ = app.bot.delete_message(chat, msg.id).await;
+            app.html_menu(
+                chat,
+                &format!(
+                    "✅ <b>Telegram vinculado!</b>\n\n\
+                     Sua conta do TodoAPP (#{loginhub_id}) agora fala com este chat. \
+                     Suas tarefas do site e do bot andam juntas, e os lembretes chegam por aqui.\n\n\
+                     O que deseja fazer?"
+                ),
+            )
+            .await?;
+        }
+        Err(e) => {
+            tracing::error!("[vinculo] falha ao consumir o passe: {e:#}");
+            let _ = app.bot.delete_message(chat, msg.id).await;
+            app.html(
+                chat,
+                "❌ <b>Este link de vínculo não vale mais.</b>\n\n\
+                 Ele serve uma vez só e expira em 10 minutos. Abra o TodoAPP no navegador, \
+                 entre na sua conta e gere outro em <b>Vincular Telegram</b>.",
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Vale quem tem a conta do LoginHub vinculada a este Telegram. O vínculo nasce
+/// no app, com 2FA cumprido — nunca por senha digitada no chat.
+///
+/// `Ok(true)` = pode seguir; `Ok(false)` = já respondeu e deve parar.
+async fn autenticar(app: &App, chat: ChatId, tg: i64) -> Result<bool> {
+    let telegram_id = tg.to_string();
+    if app.vinculo_em_cache(&telegram_id) {
+        return Ok(true);
+    }
+
+    match app.db.user_by_telegram(&telegram_id).await {
+        Ok(Some(_)) => {
+            app.marcar_vinculado(&telegram_id);
+            return Ok(true);
+        }
+        Ok(None) => {}
+        Err(e) => {
+            // Falha fechada e sem gravar nada: backend fora do ar nega o acesso,
+            // mas a negativa não entra no cache.
+            tracing::error!("[auth] erro ao consultar vínculo: {e:#}");
+            app.plain(chat, "⚠️ Erro interno. Tente novamente em instantes.").await?;
+            return Ok(false);
+        }
+    }
+
+    app.html(
+        chat,
+        "🔒 <b>Este bot precisa da sua conta do TodoAPP.</b>\n\n\
+         Abra <b>https://todo.astralwavelabel.com</b> no navegador, entre na sua conta e use \
+         <b>Configurações → Vincular Telegram</b>. O link que aparecer abre esta \
+         conversa e conclui sozinho.\n\n\
+         <i>Senha e código do autenticador nunca são digitados aqui.</i>",
+    )
+    .await?;
+    Ok(false)
+}
+
+async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
+    let Some(from) = msg.from.as_ref() else { return Ok(()) };
+    let tg = from.id.0 as i64;
+    let chat = msg.chat.id;
+    let texto = msg.text().unwrap_or("").to_string();
+
+    if let Some(passe) = passe_do_start(&texto) {
+        return vincular(app, &msg, passe, tg).await;
+    }
+
+    if !msg.chat.is_private() {
+        return Ok(()); // bot é de uso privado
+    }
+    if !autenticar(app, chat, tg).await? {
+        return Ok(());
+    }
+
+    // Wizard ativo consome o update. Comando (`/…`) abandona o fluxo e segue.
+    if let Some(w) = app.wizard(chat.0) {
+        if texto.starts_with('/') {
+            app.leave_wizard(chat.0);
+        } else {
+            let entrada = match (msg.voice(), texto.is_empty()) {
+                (Some(v), _) => Entrada::Voz(v.file.id.clone()),
+                (None, false) => Entrada::Texto(texto),
+                (None, true) => Entrada::Outro,
+            };
+            return wizard::passo(app, chat, tg, w, entrada).await;
+        }
+    }
+
+    if let Some(v) = msg.voice() {
+        return handlers::voz(app, chat, tg, v.file.id.clone()).await;
+    }
+
+    let comando = texto.split_whitespace().next().unwrap_or("");
+    let comando = comando.split('@').next().unwrap_or(comando);
+    match (texto.as_str(), comando) {
+        ("✅ Concluir Tarefa", _) => wizard::entrar(app, chat, tg, Cena::CompleteTask).await,
+        ("📋 Listar Tarefas" | "📂 Minhas Listas", _) | (_, "/list") => handlers::listar(app, chat, tg).await,
+        ("📁 Nova Lista", _) => wizard::entrar(app, chat, tg, Cena::AddGroup).await,
+        ("📝 Adicionar Tarefa", _) => wizard::entrar(app, chat, tg, Cena::AddTask).await,
+        ("❌ Remover Tarefa", _) => wizard::entrar(app, chat, tg, Cena::RemoveTask).await,
+        ("🎤 Reunião por Áudio", _) | (_, "/reuniao") => wizard::entrar(app, chat, tg, Cena::Meeting).await,
+        (_, "/add") => handlers::adicionar(app, chat, tg, &texto).await,
+        (_, "/remove") => handlers::remover(app, chat, tg, &texto).await,
+        (_, "/start") => start(app, chat, tg).await,
+        _ => Ok(()),
+    }
+}
+
+async fn start(app: &App, chat: ChatId, tg: i64) -> Result<()> {
+    let mut nome = "Patrão".to_string();
+    if let Ok(Some(user_id)) = app.user_id(tg).await
+        && let Ok(s) = app.db.reminder_settings(&user_id).await
+            && let Some(n) = s.display_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+                nome = n.to_string();
+            }
+    app.plain_menu(
+        chat,
+        &format!("👋 Fala, {nome}! Aqui é o seu Assistente Pessoal.\n\nO que o chefe deseja fazer agora?"),
+    )
+    .await?;
+    Ok(())
+}
+
+async fn on_callback(app: &Arc<App>, q: CallbackQuery) -> Result<()> {
+    // Tira o "relógio" do botão, haja o que houver.
+    let _ = app.bot.answer_callback_query(q.id.clone()).await;
+
+    let tg = q.from.id.0 as i64;
+    let Some(msg) = q.message.as_ref() else { return Ok(()) };
+    let chat = msg.chat().id;
+    if !msg.chat().is_private() {
+        return Ok(());
+    }
+    if !autenticar(app, chat, tg).await? {
+        return Ok(());
+    }
+
+    let (Some(w), Some(data)) = (app.wizard(chat.0), q.data) else {
+        return Ok(());
+    };
+    wizard::passo(app, chat, tg, w, Entrada::Callback(data)).await
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn passe_do_start_so_com_payload() {
+        assert_eq!(passe_do_start("/start abc_DEF-123"), Some("abc_DEF-123"));
+        assert_eq!(passe_do_start("/start   xyz  resto"), Some("xyz"));
+        assert_eq!(passe_do_start("/start"), None);
+        assert_eq!(passe_do_start("/startx abc"), None);
+        assert_eq!(passe_do_start("oi /start abc"), None);
+    }
+}

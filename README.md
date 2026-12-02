@@ -495,7 +495,7 @@ awldocs-run cleancachecloudflare.sh   # o script vive no awldocs, nao mais em di
 
 | Container | Base | Porta | Função |
 | --------- | ---- | ----- | ------ |
-| `lbs_todoapp_backend` | Node 20 | `3000` (interno) | API REST + healthcheck |
+| `lbs_todoapp_backend` | Rust (Axum + SQLx) | `3000` (interno) | API REST + healthcheck + sync de calendários |
 | `lbs_todoapp_frontend` | nginx | `80` (interno) | Static assets + reverse proxy `/api/` → backend |
 | `lbs_todoapp_bot` | Node 20 | `-` | Telegram Bot Worker |
 
@@ -533,6 +533,23 @@ produção em cinco pontos, e **o código foi alinhado ao banco**, não o contr�
    existir sem o repositório saber.
 
 ---
+
+## 🦀 Backend em Rust (02/12/2026)
+
+O backend foi reescrito em Rust como teste da stack (pedido do dono): `apps/backend-rs`, Axum + SQLx + PostgreSQL,
+mesmo contrato HTTP do antigo — o front Vue e o banco não mudam. O TypeScript antigo continua em `apps/backend`
+para consulta e rollback (no `docker-compose.yml` basta voltar o `build` para `apps/backend/Dockerfile`).
+
+- **Banco**: o mesmo PostgreSQL; as migrações (`apps/backend-rs/migrations`, cópia das do Drizzle, todas `IF NOT EXISTS`)
+  rodam na subida e não alteram um banco que já veio do Node.
+- **Auth**: JWT do LoginHUB (HS256, `JWT_SECRET`, `LOGINHUB_APP_ID`), recusa passes de etapa única (`action`), outro
+  tenant e sessão revogada (`/auth/session-floor`, cache de 60 s, falha aberta) — igual ao auth-kit.
+- **Calendários .ics**: parser/expansor de RRULE próprio (porte fiel do `ics.ts`), fetch com bloqueio de IP interno e
+  conexão fixada no IP validado (anti-SSRF/DNS rebinding).
+- **Push**: `web-push-native` (Rust puro, sem OpenSSL), mesmas chaves VAPID.
+- **Healthcheck**: `todoapp-backend --healthcheck` (a imagem não tem curl/node).
+- **Testes**: `cd apps/backend-rs && cargo test` (28 unitários: JWT, ICS, SSRF, export, datas); `cargo clippy -- -D warnings`.
+- Diferença de comportamento: dado inválido responde `400 validation_error` (o Node respondia 500).
 
 ## 🔥 Hot reload (modo dev)
 

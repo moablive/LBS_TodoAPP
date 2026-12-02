@@ -1,0 +1,126 @@
+//! Configuração lida do ambiente — mesmos nomes de variável do backend em Node.
+
+use std::env;
+
+#[derive(Debug, Clone)]
+pub enum CorsOrigin {
+    Any,
+    List(Vec<String>),
+}
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub port: u16,
+    pub database_url: String,
+    pub jwt_secret: String,
+    pub loginhub_app_id: i64,
+    pub loginhub_api_url: String,
+    pub bot_service_key: Option<String>,
+    pub astralwave_service_key: Option<String>,
+    pub allow_legacy_bot_delegation: bool,
+    pub trust_edge_service_key: bool,
+    pub telegram_bot_username: Option<String>,
+    pub telegram_start_prefix: String,
+    pub cors_origin: CorsOrigin,
+    pub calendar_sync_minutes: u64,
+    pub calendar_tz: String,
+    pub calendar_past_days: i64,
+    pub calendar_future_days: i64,
+    pub calendar_max_bytes: usize,
+    pub calendar_allow_private_hosts: bool,
+    pub vapid_public_key: Option<String>,
+    pub vapid_private_key: Option<String>,
+    pub vapid_subject: String,
+    pub moneyapp_url: String,
+    pub astralwave_url: String,
+    pub app_version: String,
+    pub app_build_date: Option<String>,
+}
+
+fn opt(name: &str) -> Option<String> {
+    env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// Só 1/true/yes/on contam como verdadeiro; ausência cai no padrão.
+fn bool_env(name: &str, default: bool) -> bool {
+    match opt(name) {
+        None => default,
+        Some(v) => matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"),
+    }
+}
+
+fn num<T: std::str::FromStr>(name: &str, default: T) -> Result<T, String> {
+    match opt(name) {
+        None => Ok(default),
+        Some(v) => v.parse::<T>().map_err(|_| format!("{name} inválido: {v:?}")),
+    }
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, String> {
+        let database_url = opt("DATABASE_URL").ok_or("DATABASE_URL ausente")?;
+
+        let jwt_secret = opt("JWT_SECRET").ok_or("JWT_SECRET ausente")?;
+        if jwt_secret.chars().count() < 32 {
+            return Err("JWT_SECRET deve ter ao menos 32 caracteres".into());
+        }
+
+        let loginhub_app_id: i64 = opt("LOGINHUB_APP_ID")
+            .ok_or("LOGINHUB_APP_ID ausente")?
+            .parse()
+            .map_err(|_| "LOGINHUB_APP_ID inválido".to_string())?;
+        if loginhub_app_id <= 0 {
+            return Err("LOGINHUB_APP_ID deve ser positivo".into());
+        }
+
+        let bot_service_key = opt("BOT_SERVICE_KEY");
+        if bot_service_key.as_deref().is_some_and(|k| k.chars().count() < 32) {
+            return Err("BOT_SERVICE_KEY deve ter ao menos 32 caracteres".into());
+        }
+
+        let telegram_start_prefix = opt("TELEGRAM_START_PREFIX").unwrap_or_default();
+        if !telegram_start_prefix.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+            return Err("TELEGRAM_START_PREFIX inválido".into());
+        }
+
+        let cors_origin = match opt("CORS_ORIGIN").as_deref() {
+            None | Some("*") => CorsOrigin::Any,
+            Some(list) => CorsOrigin::List(
+                list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            ),
+        };
+
+        Ok(Self {
+            port: num("PORT", 3000u16)?,
+            database_url,
+            jwt_secret,
+            loginhub_app_id,
+            loginhub_api_url: opt("LOGINHUB_API_URL")
+                .unwrap_or_else(|| "http://server_loginhub_backend:3000/api".into()),
+            bot_service_key,
+            astralwave_service_key: opt("ASTRALWAVE_SERVICE_KEY"),
+            allow_legacy_bot_delegation: bool_env("ALLOW_LEGACY_BOT_DELEGATION", true),
+            trust_edge_service_key: bool_env("TRUST_EDGE_SERVICE_KEY", false),
+            telegram_bot_username: opt("TELEGRAM_BOT_USERNAME"),
+            telegram_start_prefix,
+            cors_origin,
+            calendar_sync_minutes: num("CALENDAR_SYNC_MINUTES", 15u64)?,
+            calendar_tz: opt("CALENDAR_TZ").unwrap_or_else(|| "America/Sao_Paulo".into()),
+            calendar_past_days: num("CALENDAR_PAST_DAYS", 30i64)?,
+            calendar_future_days: num("CALENDAR_FUTURE_DAYS", 365i64)?.max(1),
+            calendar_max_bytes: num("CALENDAR_MAX_BYTES", 8usize * 1024 * 1024)?,
+            calendar_allow_private_hosts: opt("CALENDAR_ALLOW_PRIVATE_HOSTS").as_deref() == Some("true"),
+            vapid_public_key: opt("VAPID_PUBLIC_KEY"),
+            vapid_private_key: opt("VAPID_PRIVATE_KEY"),
+            vapid_subject: opt("VAPID_SUBJECT").unwrap_or_else(|| "mailto:admin@astralwavelabel.com".into()),
+            moneyapp_url: opt("MONEYAPP_URL").unwrap_or_else(|| "http://moneyapp_backend:3000".into()),
+            astralwave_url: opt("ASTRALWAVE_URL").unwrap_or_else(|| "http://astralwave_api:3000".into()),
+            app_version: opt("APP_VERSION").unwrap_or_else(|| "0.0.0".into()),
+            app_build_date: opt("APP_BUILD_DATE"),
+        })
+    }
+
+    pub fn push_configured(&self) -> bool {
+        self.vapid_public_key.is_some() && self.vapid_private_key.is_some()
+    }
+}

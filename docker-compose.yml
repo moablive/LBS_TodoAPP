@@ -13,15 +13,18 @@
 
 services:
   lbs_todoapp_backend:
+    # Reescrito em Rust (Axum + SQLx); o TypeScript antigo segue em apps/backend
+    # para consulta e rollback (basta voltar o build para apps/backend/Dockerfile).
     build:
-      context: .
-      dockerfile: apps/backend/Dockerfile
+      context: apps/backend-rs
     container_name: lbs_todoapp_backend
+    labels:
+      awl.camada: back
+      awl.tecnologia: rust
     env_file:
     - ../shared.env
     - .env
     environment:
-      NODE_ENV: production
       PORT: 3000
       # DATABASE_URL montado a partir do DB_DSN (../shared.env) + DB_NAME (.env).
       DATABASE_URL: "${DB_DSN:?defina DB_DSN em ../shared.env}/${DB_NAME:?defina DB_NAME no .env do app}"
@@ -37,7 +40,7 @@ services:
     - "3000"
     restart: always
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "todoapp-backend", "--healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -58,6 +61,9 @@ services:
         VITE_APP_BUILD_DATE: ${APP_BUILD_DATE:-}
         VITE_MONEYAPP_API_URL: ${VITE_MONEYAPP_API_URL}
     container_name: lbs_todoapp_frontend
+    labels:
+      awl.camada: front
+      awl.tecnologia: vue
     depends_on:
       lbs_todoapp_backend:
         condition: service_healthy
@@ -68,9 +74,13 @@ services:
     restart: always
 
   lbs_todoapp_bot:
+    # Reescrito em Rust (teloxide + SQLx); o TypeScript antigo segue em apps/bot para rollback.
     build:
-      context: apps/bot
+      context: apps/bot-rs
     container_name: lbs_todoapp_bot
+    labels:
+      awl.camada: back
+      awl.tecnologia: rust
     env_file:
       - ../shared.env
       - .env
