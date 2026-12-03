@@ -8,8 +8,8 @@
 # O docker-compose.yml sozinho continua sendo producao: build multi-stage, front
 # servido por nginx, sem volume de codigo. Este arquivo troca as imagens finais
 # pelos estagios que ja tem as dependencias instaladas, monta o repositorio de
-# dentro e roda os watchers — `tsx watch` no backend e no bot, Vite com HMR no
-# front. Editou no host, o container reage.
+# dentro e roda o Vite com HMR no front (o backend e o bot em Rust nao tem hot
+# reload: sobem como em producao). Editou o front no host, o container reage.
 #
 # ATENCAO aos volumes anonimos `/repo/**/node_modules`: sem eles o bind mount da
 # raiz cobriria o node_modules do container pelo do host, que foi resolvido para

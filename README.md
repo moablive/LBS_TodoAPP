@@ -106,7 +106,7 @@ Botão **🎤 Reunião por Áudio** no menu: você fala "reunião com o contador
 
 O horário vai para o banco **convertido em UTC** (`paredeParaInstante` + `carimboUtc`): a coluna guarda instante, não hora de parede — ver a linha de Timestamps nas Convenções. Gravar 16:00 cru fazia a reunião nascer 13:00 no calendário.
 
-Fala → **Whisper `large-v3-turbo`** (Groq) → **OmniRoute** → compromisso. Desde 07/10/2026 o texto sai do OmniRoute (API compatível com OpenAI, `/chat/completions`, modelo escolhido pelo roteador — `auto/best-fast` por padrão), não mais do Ollama local; `OMNIROUTE_URL` e `OMNIROUTE_API_KEY` vêm do `../shared.env`. O arquivo `vendor/ai/ollama.ts` mantém o nome por herança, e tira a cerca ` ```json ` que o OmniRoute às vezes põe em volta do JSON. A IA **não calcula data**: ela só classifica o que ouviu (`hoje`, `amanha`, `dia_da_semana` + `semanaQueVem`, `hora`, `horaFim`) e quem faz a conta do calendário é o `resolverQuando` em `apps/bot/src/lib/tempo.ts`. Pedindo a data pronta, o `qwen2.5vl:7b` (o modelo da época do Ollama) devolvia para "sexta-feira" um 15/09 e um 22/09 em rodadas diferentes — **as duas, terças**. Classificar ele acerta; contar, não. O resolvedor também tolera o que o modelo inventa (rótulo fora da lista, data em `DD/MM/YYYY`).
+Fala → **Whisper `large-v3-turbo`** (Groq) → **OmniRoute** → compromisso. Desde 07/10/2026 o texto sai do OmniRoute (API compatível com OpenAI, `/chat/completions`, modelo escolhido pelo roteador — `auto/best-fast` por padrão), não mais do Ollama local; `OMNIROUTE_URL` e `OMNIROUTE_API_KEY` vêm do `../shared.env`. O arquivo `vendor/ai/ollama.ts` mantém o nome por herança, e tira a cerca ` ```json ` que o OmniRoute às vezes põe em volta do JSON. A IA **não calcula data**: ela só classifica o que ouviu (`hoje`, `amanha`, `dia_da_semana` + `semanaQueVem`, `hora`, `horaFim`) e quem faz a conta do calendário é o `resolverQuando` em `apps/bot-rs/src/tempo.rs`. Pedindo a data pronta, o `qwen2.5vl:7b` (o modelo da época do Ollama) devolvia para "sexta-feira" um 15/09 e um 22/09 em rodadas diferentes — **as duas, terças**. Classificar ele acerta; contar, não. O resolvedor também tolera o que o modelo inventa (rótulo fora da lista, data em `DD/MM/YYYY`).
 
 ### 🔗 Integração MoneyAPP
 Lançamentos financeiros do **MoneyAPP** aparecem no calendário com o **logo do Money** (toggle "MoneyAPP"): clique abre a modal **Detalhes da Transação** (valor, categoria, status e **comprovante** — imagem/PDF via proxy), vários lançamentos no mesmo dia viram um chip **"N lançamentos"** com modal de lista e total do dia. As tarefas do TodoAPP aparecem no dashboard do Money. Ver a seção [Integração com MoneyAPP](#-integração-com-moneyapp).
@@ -270,7 +270,7 @@ erDiagram
 | --------- | ------- |
 | 🔑 PKs | `varchar(36)` (UUID gerado no app; tasks usam UUID curto de 8 chars) |
 | 👤 Identidade | `user_id` das tabelas de dados = **`telegramId`** (ou `String(loginhubId)` enquanto o Telegram não é vinculado — o LOGIN_WIZARD do bot migra o namespace) |
-| 🕒 Timestamps | **Cuidado, há dois casos.** As tabelas de configuração usam `timestamptz`; mas `tasks.scheduled_at`, `created_at` e `completed_at` são **`timestamp` SEM fuso**, e o que guardam é o **instante em UTC** — o front lê como UTC e desenha em `America/Sao_Paulo`. Medido em 17/09/2026 contra a mesma tela, com três gravadores independentes (web, sync `.ics` e bot): banco `16:00` → calendário `13:00`; `20:00` → `17:00`; `21:00` → `18:00`. Quem escrever hora de parede aí dentro cria um compromisso 3h adiantado. Ver `apps/bot/src/lib/tempo.ts` |
+| 🕒 Timestamps | **Cuidado, há dois casos.** As tabelas de configuração usam `timestamptz`; mas `tasks.scheduled_at`, `created_at` e `completed_at` são **`timestamp` SEM fuso**, e o que guardam é o **instante em UTC** — o front lê como UTC e desenha em `America/Sao_Paulo`. Medido em 17/09/2026 contra a mesma tela, com três gravadores independentes (web, sync `.ics` e bot): banco `16:00` → calendário `13:00`; `20:00` → `17:00`; `21:00` → `18:00`. Quem escrever hora de parede aí dentro cria um compromisso 3h adiantado. Ver `apps/bot-rs/src/tempo.rs` |
 | 🗑️ Soft delete | **Não usado.** Hard deletes com FK cascades/set null |
 | 🔁 Recorrência | `tasks.recurrence` (`daily`/`weekdays`/`weekly`/`monthly`/`yearly`/`null`); `scheduled_at` = primeira ocorrência, as demais são expandidas em runtime (frontend e bot). `weekdays` = seg–sex, nunca gera ocorrência em fim de semana |
 | ⏱️ Duração | `tasks.duration_minutes` (`null` = 1h visual no calendário); definida na modal pelo horário de fim, cruza a meia-noite se fim < início |
@@ -572,20 +572,19 @@ desenvolver existe o `docker-compose.dev.yml`, que **não** é usado por
 pnpm docker:dev     # docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-Editou no host, o container reage: `tsx watch` reinicia o backend em ~1 s, e o
+Editou no host, o container reage: o
 Vite troca o módulo no navegador sem recarregar a página.
 
 | Serviço | Onde responde em dev |
 |---|---|
 | Frontend (Vite) | `http://<host>:5184` |
-| Backend (direto) | `http://<host>:5084` |
 
 ### O que o override troca
 
 - **Estágio da imagem**: em vez da imagem final (nginx / runtime enxuto), sobe o
   estágio `deps`, que tem as dependências instaladas e **não** tem o código — o
   código vem do bind mount.
-- **Comando**: `pnpm ... dev` no lugar do `nginx`/`pnpm start`.
+- **Comando**: `pnpm --filter @todoapp/frontend dev` no lugar do `nginx`.
 - **Volumes**: a raiz do repositório vai para dentro do container, e cada
   `node_modules` ganha um **volume anônimo** que o protege. Sem isso o
   `node_modules` do host cobriria o do container — e o do host foi resolvido
