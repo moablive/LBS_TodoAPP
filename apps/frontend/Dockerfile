@@ -7,14 +7,11 @@ RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* tsconfig.base.json ./
 COPY apps/frontend/package.json apps/frontend/
-COPY packages/models/package.json packages/models/
-COPY packages/api-client/package.json packages/api-client/
 RUN pnpm install --frozen-lockfile || pnpm install
 
 # Estagio de compilacao. O `deps` acima e reaproveitado pelo modo dev
 # (docker-compose.dev.yml), que precisa das dependencias e NAO do build.
 FROM deps AS build
-COPY packages/ packages/
 COPY apps/frontend apps/frontend
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL

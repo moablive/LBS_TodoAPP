@@ -14,7 +14,7 @@
 # ATENCAO aos volumes anonimos `/repo/**/node_modules`: sem eles o bind mount da
 # raiz cobriria o node_modules do container pelo do host, que foi resolvido para
 # outra plataforma — o pnpm/rollup morre no boot. Workspace novo em apps/ ou
-# packages/ = LINHA NOVA na ancora abaixo.
+# apps/ = LINHA NOVA na ancora abaixo.
 #
 # Em dev o nginx sai do caminho, e com ele o proxy /api: quem passa a encaminhar
 # e o proprio Vite, pelo DEV_API_TARGET (ver apps/frontend/vite.config.ts). O
@@ -32,8 +32,6 @@ x-hot-reload: &hot-reload
   - .:/repo
   - /repo/node_modules
   - /repo/apps/frontend/node_modules
-  - /repo/packages/api-client/node_modules
-  - /repo/packages/models/node_modules
 
 services:
   lbs_todoapp_frontend:

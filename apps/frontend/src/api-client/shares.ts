@@ -19,7 +19,7 @@ export const sharesClient = {
       if (!response.ok) {
         throw new Error('Failed to fetch shared transactions');
       }
-      return await response.json() as import('@todoapp/models').Transaction[];
+      return await response.json() as import('../models').Transaction[];
     } catch (e) {
       throw e;
     }

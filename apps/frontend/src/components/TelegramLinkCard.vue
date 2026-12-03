@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import QRCode from 'qrcode';
-import { api } from '@todoapp/api-client';
+import { api } from '../api-client';
 import { useConfirmDialog } from '@/composables/useConfirmDialog';
 
 /**

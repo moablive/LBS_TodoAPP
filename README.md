@@ -149,6 +149,8 @@ todoapp/
 │   │   │   │   ├── EmptyState.vue        # Estado vazio com CTA
 │   │   │   │   └── dashboard/            # KPIs, Upcoming, etc.
 │   │   │   ├── 📂 composables/   # Composables (useConfirmDialog, etc.)
+│   │   │   ├── 📂 api-client/    # Cliente HTTP da API (era packages/api-client)
+│   │   │   ├── 📂 models/        # Zod schemas e tipos TypeScript (era packages/models)
 │   │   │   ├── 📂 stores/        # Pinia stores
 │   │   │   │   ├── auth.ts               # Autenticação + JWT
 │   │   │   │   └── tasks.ts              # CRUD tarefas + filtros
@@ -166,10 +168,6 @@ todoapp/
 │       │   └── main.rs           # HTTP server entrypoint
 │       ├── 📂 migrations/        # SQL aplicado na subida
 │       └── Dockerfile
-│
-├── 📂 packages/
-│   ├── 📂 api-client/            # Cliente HTTP e fetch wrappers
-│   └── 📂 models/                # Zod schemas e tipos TypeScript
 │
 ├── .env                          # Variáveis de ambiente consolidadas (Backend, Frontend e Bot)
 ├── docker-compose.yml            # 3 serviços (backend, frontend e bot)
@@ -592,7 +590,7 @@ Vite troca o módulo no navegador sem recarregar a página.
   `node_modules` ganha um **volume anônimo** que o protege. Sem isso o
   `node_modules` do host cobriria o do container — e o do host foi resolvido
   para outra plataforma, então o Vite morre no boot. **Workspace novo em
-  `apps/` ou `packages/` exige linha nova na âncora `x-hot-reload`.**
+  `apps/` exige linha nova na âncora `x-hot-reload`.**
 - **Imagem com nome próprio** (sufixo `-dev`): sem isso o compose reaproveita a
   imagem de produção já tagueada com o mesmo nome, ignora o `target:` e o
   container sobe com o nginx, morrendo em `pnpm: not found`.
@@ -731,3 +729,34 @@ erro nenhum.
 
 > Não existe central de push na suíte: o antigo LBS Notify foi descontinuado
 > em 19/09/2026. Cada app envia o próprio Web Push.
+
+## 📧 E-mail (módulo novo, 03/12/2026)
+
+A 5ª visão do seletor (Lista, Calendário, Kanban, Notas, **E-mail**, atalho ⌘⌃5) lê as caixas do usuário e **propõe**
+tarefas; nada vira tarefa sem o usuário aprovar. Plano e pesquisa: Google Doc "Projeto - TodoAPP ／ Plano do módulo de
+e-mail" (pasta 📦 Documentação do servidor do Drive).
+
+| Parte | Onde | Como funciona |
+|---|---|---|
+| Sincronização | `apps/backend-rs/src/mail/{imap,parse,worker}.rs` | IMAP somente leitura (`async-imap`, EXAMINE + BODY.PEEK: não marca nada como lido no servidor), a cada `MAIL_SYNC_MINUTES` (5). Cursor por UID/UIDVALIDITY gravado só depois do lote. Só os 256 KB iniciais de cada mensagem; `mail-parser` extrai o texto puro (HTML vira texto, sem tags). Retenção de 180 dias |
+| Triagem | `mail/triage.rs` | Cascata: regras do usuário (VIP/ignorar por e-mail ou domínio) → cabeçalhos de lista (`List-Unsubscribe`, `Precedence`…) = newsletter → texto com cara de injeção de prompt não vai ao modelo → Ollama local (`MAIL_LLM_MODEL`, padrão `qwen3:8b`, saída JSON por schema, sem ferramentas). Resultado validado e limpo (sem links, tamanhos limitados) |
+| Propostas | `routes/mail.rs` | `mail_suggestions`: título, prazo, prioridade, resumo, confiança (≥ 0,5). Aprovar cria a tarefa (com remetente e assunto nos detalhes) numa transação; decidir de novo dá 409 |
+| Bot | `apps/bot-rs/src/mail.rs` | Resumo diário no horário escolhido (botões ✅ Criar tarefa / 🚫 Ignorar) e o comando `/emails` |
+| Tela | `apps/frontend/src/components/email/` | Caixa de entrada, propostas e "Contas e ajustes" (contas, regras, resumo diário). Corpo sempre em texto puro |
+
+**Segurança.** A senha da caixa fica cifrada (AES-256-GCM) em `mail_accounts.secret_enc`; a chave é `MAIL_SECRET_KEY`
+(base64, 32 bytes) no `.env` do app e no cofre SERVIDORES do LoginHUB (`todoapp MAIL_SECRET_KEY`). Sem a chave o módulo
+inteiro fica desligado (`503 mail_disabled`). O host IMAP informado pelo usuário só é acessado se resolver para endereço
+público e com TLS (mesma regra do feed de calendário). Nenhuma rota devolve a senha.
+
+**Contas.** Gmail: senha de app (exige verificação em duas etapas) em `imap.gmail.com:993`; outro IMAP: host, porta,
+usuário e senha. Outlook/Microsoft 365 pessoal exige OAuth (fase seguinte, não implementada).
+
+**Rotas** (`/api/mail/*`, sessão do LoginHUB): `accounts` (+`/:id/sync`), `messages` (+`/:id`, `/:id/triage`),
+`suggestions` (+`/:id/approve`, `/:id/dismiss`), `rules`, `settings`. Bot: `/api/bot/mail/suggestions` (+approve/dismiss),
+com `telegramId` e a chave de serviço.
+
+**Variáveis**: `MAIL_SECRET_KEY`, `MAIL_SYNC_MINUTES`, `MAIL_MAX_PER_SYNC` (200), `OLLAMA_URL`
+(`http://server_ollama:11434`), `MAIL_LLM_MODEL`; `MAIL_TEST_PLAIN_IMAP` só para teste local (aceita IMAP sem TLS).
+
+**Fora do escopo desta entrega**: enviar/responder e-mail, Outlook por Graph, Gmail por API/OAuth, anexos, ponte do buscaia.

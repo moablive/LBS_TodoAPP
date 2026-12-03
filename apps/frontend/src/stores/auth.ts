@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { createHubAuth } from '../lib/hubAuthClient';
 import { createCofreEntrada } from '../lib/cofreEntrada';
-import type { LoginRequest } from '@todoapp/models';
+import type { LoginRequest } from '../models';
 
 const LOGINHUB_API = import.meta.env.VITE_LOGINHUB_API_URL || 'https://loginhub.astralwavelabel.com/api';
 /** Sem o app_id o hub responde 409 AMBIGUOUS_EMAIL para e-mail repetido entre apps. */

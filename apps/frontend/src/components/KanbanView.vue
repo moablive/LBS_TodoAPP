@@ -214,7 +214,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useTasksStore } from '@/stores/tasks';
-import type { TaskDto } from '@todoapp/models';
+import type { TaskDto } from '../models';
 import {
   ArrowPathIcon,
   BellAlertIcon,

@@ -1,6 +1,6 @@
 import { api } from './client';
 
-import type { Investment, InvestmentSummary, CreateInvestmentPayload } from '@todoapp/models';
+import type { Investment, InvestmentSummary, CreateInvestmentPayload } from '../models';
 
 export const investmentsApi = {
   getAll: () => api.get<Investment[]>('/investments'),
