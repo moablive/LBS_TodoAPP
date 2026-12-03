@@ -677,11 +677,11 @@ const editingTaskId = ref<string | null>(null);
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail';
 const viewMode = ref<ViewMode>('calendar');
 const viewModes: { id: ViewMode; label: string; icon: any }[] = [
-  { id: 'list', label: 'Lista (⌘⌥1)', icon: QueueListIcon },
-  { id: 'calendar', label: 'Calendário (⌘⌥2)', icon: CalendarDaysIcon },
-  { id: 'kanban', label: 'Kanban (⌘⌥3)', icon: ViewColumnsIcon },
-  { id: 'notes', label: 'Notas (⌘⌥4)', icon: DocumentTextIcon },
-  { id: 'mail', label: 'E-mail (⌘⌥5)', icon: EnvelopeIcon },
+  { id: 'list', label: 'Lista (Ctrl+⇧1)', icon: QueueListIcon },
+  { id: 'calendar', label: 'Calendário (Ctrl+⇧2)', icon: CalendarDaysIcon },
+  { id: 'kanban', label: 'Kanban (Ctrl+⇧3)', icon: ViewColumnsIcon },
+  { id: 'notes', label: 'Notas (Ctrl+⇧4)', icon: DocumentTextIcon },
+  { id: 'mail', label: 'E-mail (Ctrl+⇧5)', icon: EnvelopeIcon },
 ];
 
 const isTaskDetailsPanelOpen = ref(false);
@@ -989,8 +989,7 @@ function onTaskDragEnd() {
 }
 
 // Atalhos de visualização: 
-// Mac: ⌘+⌥+1 Lista, ⌘+⌥+2 Calendário, ⌘+⌥+3 Kanban, ⌘+⌥+4 Notas, ⌘+⌥+5 E-mail
-// Win: Ctrl+Shift+1 Lista, Ctrl+Shift+2 Calendário, Ctrl+Shift+3 Kanban, Ctrl+Shift+4 Notas, Ctrl+Shift+5 E-mail
+// Ctrl+Shift+1 Lista, Ctrl+Shift+2 Calendário, Ctrl+Shift+3 Kanban, Ctrl+Shift+4 Notas, Ctrl+Shift+5 E-mail (Mac e Windows)
 function onViewShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
     // Na visão Notas o ⌘N é de lá (nova página).
@@ -1003,10 +1002,7 @@ function onViewShortcut(e: KeyboardEvent) {
     return;
   }
 
-  const isMacShortcut = e.metaKey && e.altKey && !e.ctrlKey && !e.shiftKey;
-  const isWinShortcut = e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey;
-
-  if (!isMacShortcut && !isWinShortcut) return;
+  if (!(e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey)) return;
 
   const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail' };
   const mode = map[e.code];
