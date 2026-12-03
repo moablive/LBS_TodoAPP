@@ -73,7 +73,7 @@ Autenticação centralizada via **LoginHUB** (IDP, `app_id 4`). JWT Bearer token
 <td width="50%">
 
 ### 🗓️ Views: Lista, Calendário e Kanban
-Seletor de visualização no Dashboard (`⌘⌃1` Lista, `⌘⌃2` Calendário, `⌘⌃3` Kanban). O **Calendário** (Dia/Semana/Mês, tela cheia) mostra tarefas, ocorrências de recorrência e — opcionalmente — os **lançamentos do MoneyAPP** (toggle).
+Seletor de visualização no Dashboard (`⌘⇧1` Lista, `⌘⇧2` Calendário, `⌘⇧3` Kanban). O **Calendário** (Dia/Semana/Mês, tela cheia) mostra tarefas, ocorrências de recorrência e — opcionalmente — os **lançamentos do MoneyAPP** (toggle).
 
 O **Kanban** é um **quadro central de demandas**, com três colunas **fixas** — 🔴 Alto · 🟡 Médio · 🟢 Baixo — que não crescem quando você cria uma lista.
 
@@ -544,7 +544,7 @@ mesmo contrato HTTP do antigo — o front Vue e o banco não mudam. O TypeScript
 
 ## 📝 Notas (ex-NotesAPP, integrado em 02/12/2026)
 
-O NotesAPP virou a 4ª visão do seletor do TodoAPP (Lista, Calendário, Kanban, **Notas**, atalho ⌘⌃4). Mesmo login do
+O NotesAPP virou a 4ª visão do seletor do TodoAPP (Lista, Calendário, Kanban, **Notas**, atalho ⌘⇧4). Mesmo login do
 LoginHUB (app 4), mesmo banco, mesmo backend e mesmo bot — sem containers novos.
 
 - **Banco**: tabelas `notes`, `note_folders`, `note_workspaces`, `note_labels`, `note_label_map`, `note_links` e
@@ -731,7 +731,7 @@ erro nenhum.
 
 ## 📧 E-mail (módulo novo, 03/12/2026)
 
-A 5ª visão do seletor (Lista, Calendário, Kanban, Notas, **E-mail**, atalho ⌘⌃5) lê as caixas do usuário e **propõe**
+A 5ª visão do seletor (Lista, Calendário, Kanban, Notas, **E-mail**, atalho ⌘⇧5) lê as caixas do usuário e **propõe**
 tarefas; nada vira tarefa sem o usuário aprovar. Plano e pesquisa: Google Doc "Projeto - TodoAPP ／ Plano do módulo de
 e-mail" (pasta 📦 Documentação do servidor do Drive).
 
