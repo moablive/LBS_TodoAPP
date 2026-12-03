@@ -8,9 +8,7 @@ WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* tsconfig.base.json ./
 COPY apps/frontend/package.json apps/frontend/
 COPY packages/models/package.json packages/models/
-COPY packages/db/package.json packages/db/
 COPY packages/api-client/package.json packages/api-client/
-COPY packages/services/package.json packages/services/
 RUN pnpm install --frozen-lockfile || pnpm install
 
 # Estagio de compilacao. O `deps` acima e reaproveitado pelo modo dev

@@ -138,7 +138,7 @@ A agenda de lançamentos da **Astral Wave Label** aparece no calendário com o *
 ```
 todoapp/
 ├── 📂 apps/
-│   ├── 📂 bot/                   # Telegram Bot Worker
+│   ├── 📂 bot-rs/                # Telegram Bot em Rust (teloxide)
 │   │   ├── 📂 src/
 │   │   └── Dockerfile
 │   ├── 📂 frontend/              # Vue 3 PWA
@@ -159,19 +159,17 @@ todoapp/
 │   │   │   └── router.ts         # Vue Router + auth guard
 │   │   └── Dockerfile
 │   │
-│   └── 📂 backend/               # API Express
+│   └── 📂 backend-rs/            # API em Rust (axum + sqlx)
 │       ├── 📂 src/
-│       │   ├── 📂 middleware/     # Auth, error handler, helmet
 │       │   ├── 📂 routes/        # Endpoints REST agrupados por domínio
-│       │   ├── app.ts            # Express app setup
-│       │   └── server.ts         # HTTP server entrypoint
+│       │   ├── auth.rs           # JWT do LoginHUB
+│       │   └── main.rs           # HTTP server entrypoint
+│       ├── 📂 migrations/        # SQL aplicado na subida
 │       └── Dockerfile
 │
 ├── 📂 packages/
 │   ├── 📂 api-client/            # Cliente HTTP e fetch wrappers
-│   ├── 📂 db/                    # Drizzle schema + migrations + client
-│   ├── 📂 models/                # Zod schemas e tipos TypeScript
-│   └── 📂 services/              # Serviços core (auth, tasks)
+│   └── 📂 models/                # Zod schemas e tipos TypeScript
 │
 ├── .env                          # Variáveis de ambiente consolidadas (Backend, Frontend e Bot)
 ├── docker-compose.yml            # 3 serviços (backend, frontend e bot)
@@ -189,7 +187,7 @@ flowchart LR
 
   subgraph awl_network["🐳 Docker · awl_network"]
     NGINX["nginx<br/>todoapp_frontend:80"]
-    API["Express + Drizzle<br/>todoapp_backend:3000"]
+    API["Rust · axum + sqlx<br/>todoapp_backend:3000"]
     BOT["Telegram Bot<br/>todoapp_bot"]
     PG["PostgreSQL<br/>server_db_postgres:5432<br/>database 'todo_bot'"]
   end
@@ -342,12 +340,11 @@ cp .env.example .env
 # 3️⃣  Instale dependências
 pnpm install
 
-# 4️⃣  Gere e aplique as migrations
-pnpm db:generate          # gera SQL a partir do schema Drizzle
-pnpm db:migrate           # aplica no PostgreSQL
+# 4️⃣  As migrations (apps/backend-rs/migrations) rodam sozinhas na subida do backend
+cargo run -p todoapp-backend   # API :3000 (precisa do Rust)
 
-# 5️⃣  Inicie o dev server
-pnpm dev                  # backend :3000 + frontend :5173
+# 5️⃣  Inicie o front
+pnpm dev                  # frontend :5173
 ```
 
 ### Scripts Disponíveis
@@ -358,9 +355,6 @@ pnpm dev                  # backend :3000 + frontend :5173
 | `pnpm build` | 📦 Build de produção de todos os workspaces |
 | `pnpm lint` | 🔍 Lint em todos os workspaces |
 | `pnpm typecheck` | ✅ Verificação de tipos TypeScript |
-| `pnpm db:generate` | 🗃️ Gera SQL das migrations a partir do schema |
-| `pnpm db:migrate` | 🚀 Aplica migrations pendentes no banco |
-| `pnpm db:studio` | 🎛️ Abre o Drizzle Studio (interface visual do DB) |
 
 ---
 
@@ -444,7 +438,7 @@ atravessa, não o mecanismo. Aqui o TodoAPP **lê** a agenda de lançamentos da
 
 | Fluxo | Como |
 | ------- | ----- |
-| **Astral Wave → Todo** (calendário) | `CalendarView` → `GET /api/integrations/astralwave/calendar?start&end` → backend resolve o vínculo em `user_integrations` (`app_id 8`) → `GET http://astralwave_api:3000/api/calendar` com `x-api-key: ASTRALWAVE_SERVICE_KEY` + `x-user-id: <id do usuário NO label>` |
+| **Astral Wave → Todo** (calendário) | `CalendarView` → `GET /api/integrations/astralwave/calendar?start&end` → backend resolve o vínculo em `user_integrations` (`app_id 8`) → `GET http://astralwave_api:3000/api/calendar` com header `x-api-key` (valor de `ASTRALWAVE_SERVICE_KEY`) + `x-user-id: <id do usuário NO label>` |
 | **Astral Wave → Todo** (chip) | `GET /api/integrations/astralwave/status` responde `{ linked }`. Sem vínculo o chip **não é desenhado** — nada de botão morto oferecendo um app que a pessoa não usa |
 
 **Pontos-chave:**
@@ -497,7 +491,7 @@ awldocs-run cleancachecloudflare.sh   # o script vive no awldocs, nao mais em di
 | --------- | ---- | ----- | ------ |
 | `lbs_todoapp_backend` | Rust (Axum + SQLx) | `3000` (interno) | API REST + healthcheck + sync de calendários |
 | `lbs_todoapp_frontend` | nginx | `80` (interno) | Static assets + reverse proxy `/api/` → backend |
-| `lbs_todoapp_bot` | Node 20 | `-` | Telegram Bot Worker |
+| `lbs_todoapp_bot` | Rust (teloxide) | `-` | Telegram Bot Worker |
 
 > [!IMPORTANT]
 > **Ingress em produção**: O tráfego chega via **Cloudflare Tunnel** diretamente ao `lbs_todoapp_frontend:80` dentro da `awl_network`. Nenhuma porta é exposta ao host.
@@ -506,9 +500,9 @@ awldocs-run cleancachecloudflare.sh   # o script vive no awldocs, nao mais em di
 
 ## 🗃️ Migrations — regras que o histórico ensinou
 
-O diretório `packages/db/drizzle/` começa em `0000_baseline.sql` (27/08/2026),
+O diretório `packages/db/drizzle/` (removido em 03/12/2026) começava em `0000_baseline.sql` (27/08/2026),
 gerado do schema e **validado contra a produção**: 85 colunas idênticas. As 29
-migrations anteriores estão em `packages/db/drizzle_arquivo/`, com o
+migrations anteriores estavam em `packages/db/drizzle_arquivo/`, com o
 `LEIA-ME.md` explicando por que saíram.
 
 A cadeia antiga **não reconstruía o banco**: num banco vazio falhava com
@@ -537,8 +531,7 @@ produção em cinco pontos, e **o código foi alinhado ao banco**, não o contr�
 ## 🦀 Backend em Rust (02/12/2026)
 
 O backend foi reescrito em Rust como teste da stack (pedido do dono): `apps/backend-rs`, Axum + SQLx + PostgreSQL,
-mesmo contrato HTTP do antigo — o front Vue e o banco não mudam. O TypeScript antigo continua em `apps/backend`
-para consulta e rollback (no `docker-compose.yml` basta voltar o `build` para `apps/backend/Dockerfile`).
+mesmo contrato HTTP do antigo — o front Vue e o banco não mudam. O TypeScript antigo (`apps/backend`, `apps/bot`, `packages/db` e `packages/services`) foi removido em 03/12/2026.
 
 - **Banco**: o mesmo PostgreSQL; as migrações (`apps/backend-rs/migrations`, cópia das do Drizzle, todas `IF NOT EXISTS`)
   rodam na subida e não alteram um banco que já veio do Node.

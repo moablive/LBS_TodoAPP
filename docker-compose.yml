@@ -13,8 +13,7 @@
 
 services:
   lbs_todoapp_backend:
-    # Reescrito em Rust (Axum + SQLx); o TypeScript antigo segue em apps/backend
-    # para consulta e rollback (basta voltar o build para apps/backend/Dockerfile).
+    # Rust (Axum + SQLx); o Node antigo foi removido em 03/12/2026.
     build:
       context: apps/backend-rs
     container_name: lbs_todoapp_backend
@@ -74,7 +73,7 @@ services:
     restart: always
 
   lbs_todoapp_bot:
-    # Reescrito em Rust (teloxide + SQLx); o TypeScript antigo segue em apps/bot para rollback.
+    # Rust (teloxide + SQLx); o Node antigo foi removido em 03/12/2026.
     build:
       context: apps/bot-rs
     container_name: lbs_todoapp_bot

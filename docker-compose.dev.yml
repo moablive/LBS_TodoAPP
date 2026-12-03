@@ -31,27 +31,11 @@
 x-hot-reload: &hot-reload
   - .:/repo
   - /repo/node_modules
-  - /repo/apps/backend/node_modules
   - /repo/apps/frontend/node_modules
   - /repo/packages/api-client/node_modules
-  - /repo/packages/db/node_modules
   - /repo/packages/models/node_modules
-  - /repo/packages/services/node_modules
 
 services:
-  lbs_todoapp_backend:
-    image: lbs_todoapp_backend_dev
-    build:
-      # `deps` tem as dependencias instaladas e NAO tem o codigo — ele vem do
-      # bind mount, que e o ponto do exercicio.
-      target: deps
-    command: pnpm --filter @todoapp/backend dev
-    volumes: *hot-reload
-    ports:
-      # So para depurar direto, sem passar pelo front. O trafego real continua
-      # entrando pela rede interna.
-      - "5084:3000"
-
   lbs_todoapp_frontend:
     image: lbs_todoapp_frontend_dev
     build:
@@ -59,17 +43,7 @@ services:
       target: deps
     command: pnpm --filter @todoapp/frontend dev
     environment:
-      DEV_API_TARGET: http://todoapp_backend:3000
+      DEV_API_TARGET: http://lbs_todoapp_backend:3000
     volumes: *hot-reload
     ports:
       - "5184:5173"
-
-  lbs_todoapp_bot:
-    image: lbs_todoapp_bot_dev
-    build:
-      target: deps
-    command: pnpm dev
-    volumes:
-      # O bot tem contexto de build proprio (apps/bot), fora do workspace.
-      - ./apps/bot:/app
-      - /app/node_modules

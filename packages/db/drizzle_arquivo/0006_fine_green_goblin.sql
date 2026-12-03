@@ -1,1 +1,0 @@
-ALTER TABLE "users" ADD COLUMN "default_password" boolean DEFAULT true NOT NULL;
