@@ -227,7 +227,7 @@
 
         <!-- Configurações -->
         <button
-          @click="showSettings = true"
+          @click="emit('open-settings')"
           class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer transition-colors w-full hover:bg-[var(--bg-hover)] text-[var(--text)]"
           :class="isSidebarMinimized ? 'justify-center' : 'px-3'"
           title="Configurações"
@@ -644,7 +644,6 @@
       @close="picker = null"
     />
 
-    <NotasConfig v-if="showSettings" @close="showSettings = false" />
 
     <ContextMenu />
     <ToastStack />
@@ -683,7 +682,6 @@ import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
 import TiptapEditor from '@/components/notas/editor/TiptapEditor.vue';
 import NoteTreeItem from '@/components/notas/NoteTreeItem.vue';
 import IconPicker from '@/components/notas/IconPicker.vue';
-import NotasConfig from '@/components/notas/NotasConfig.vue';
 import ContextMenu from '@/components/notas/ContextMenu.vue';
 import ToastStack from '@/components/notas/ToastStack.vue';
 import GraphView from '@/components/notas/GraphView.vue';
@@ -701,7 +699,7 @@ const isSidebarMinimized = ref(localStorage.getItem('notes_sidebar_minimized') =
 const isResizingSidebar = ref(false);
 const isHoveringCover = ref(false);
 const isRootDrop = ref(false);
-const showSettings = ref(false);
+const emit = defineEmits<{ (e: 'open-settings'): void }>();
 
 const showCreateModal = ref(false);
 const createModalType = ref<'workspace' | 'note' | 'rename-workspace'>('note');
@@ -1228,7 +1226,6 @@ const onKeyDown = (e: KeyboardEvent) => {
     else if (showCreateModal.value) showCreateModal.value = false;
     else if (picker.value) picker.value = null;
     else if (confirmState.value) confirmState.value = null;
-    else if (showSettings.value) showSettings.value = false;
     else if (isRepositioningCover.value) cancelReposition();
   }
 };

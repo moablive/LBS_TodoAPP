@@ -552,7 +552,7 @@ LoginHUB (app 4), mesmo banco, mesmo backend e mesmo bot — sem containers novo
   `~/sh/notes-migrar-dados.sh`, que remapeia o dono pelo e-mail no LoginHUB (a mesma pessoa é um id por app: 29 no app 11,
   95 no app 4). Idempotente; o banco `notesapp` não é alterado.
 - **API** (`/api/...`): `notes` (+ `/links`, `/trash`, `/:id/backlinks`, `/restore`, `/permanent`, `/trash/empty`, `/reorder`),
-  `note-folders`, `note-workspaces` e `note-reminders`. Push, Telegram e usuário reaproveitam as rotas do Todo.
+  `note-folders`, `note-workspaces` e `note-reminders`. Push, Telegram e usuário reaproveitam as rotas do Todo; os avisos das notas (push, Telegram, resumo diário) ficam na seção **Notas** das Configurações gerais do app (engrenagem do cabeçalho), não numa tela à parte.
 - **Lembretes de nota**: varredor no backend (push, a cada minuto, janela de 1 h, dedupe por `reminder_sent_at`) e aviso por
   Telegram no cron do bot (dedupe por `telegram_reminder_sent_at`).
 - **Bot**: `/nota <texto>`, `/notas`, `/buscar <termo>` e `/workspaces`.

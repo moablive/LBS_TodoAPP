@@ -300,7 +300,7 @@
 
       <!-- Notas (carregada sob demanda: o editor Tiptap fica fora do bundle inicial) -->
       <div v-else-if="viewMode === 'notes'" class="flex-1 min-h-0 min-w-0 flex">
-        <NotasView />
+        <NotasView @open-settings="isSettingsOpen = true" />
       </div>
 
       <!-- E-mail (caixas IMAP, triagem e propostas de tarefa; carregada sob demanda) -->

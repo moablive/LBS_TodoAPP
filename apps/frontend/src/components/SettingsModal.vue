@@ -235,6 +235,39 @@
               </template>
             </div>
           </div>
+          <!-- Notas (ex-NotesAPP): avisos das notas, guardados em /note-reminders -->
+          <template v-if="noteSettings">
+            <h3 class="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mb-2 flex items-center gap-1">
+              <DocumentTextIcon class="w-4 h-4" /> Notas
+            </h3>
+            <div class="bg-[var(--bg)] rounded-xl divide-y divide-[var(--border)] mb-5">
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <p class="text-[14px] text-[var(--text)] font-medium">Avisos por push</p>
+                  <p class="text-[12px] text-[var(--muted)]">Lembretes e resumo das notas neste aparelho</p>
+                </div>
+                <ToggleSwitch v-model="noteSettings.notifyPush" />
+              </div>
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <p class="text-[14px] text-[var(--text)] font-medium">Avisos pelo Telegram</p>
+                  <p class="text-[12px] text-[var(--muted)]">O vínculo e o nome do bot ficam em Lembretes, acima</p>
+                </div>
+                <ToggleSwitch v-model="noteSettings.notifyTelegram" />
+              </div>
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <p class="text-[14px] text-[var(--text)] font-medium">Resumo diário das notas</p>
+                  <p class="text-[12px] text-[var(--muted)]">Notas para rever hoje</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <input type="time" v-model="noteSettings.dailyDigestTime" :disabled="!noteSettings.dailyDigestEnabled" class="bg-[var(--bg-card)] border border-[var(--border)] rounded px-1.5 py-0.5 text-[12px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]" />
+                  <ToggleSwitch v-model="noteSettings.dailyDigestEnabled" />
+                </div>
+              </div>
+            </div>
+          </template>
+
           <!-- Integrações -->
           <h3 class="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mb-2 mt-5">Integrações</h3>
           <div class="bg-[var(--bg)] rounded-xl divide-y divide-[var(--border)] mb-8">
@@ -469,11 +502,13 @@ import {
   SunIcon,
   PlusIcon,
   ArrowPathIcon,
-  TrashIcon
+  TrashIcon,
+  DocumentTextIcon
 } from '@heroicons/vue/24/outline';
 import ToggleSwitch from './ToggleSwitch.vue';
 import TelegramLinkCard from './TelegramLinkCard.vue';
 import SegurancaConta from './SegurancaConta.vue';
+import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';
 
 interface ReminderSettings {
@@ -557,6 +592,7 @@ const settings = ref<ReminderSettings>({
 const taskGroups = ref<TaskGroup[]>([]);
 
 const displayNameInput = ref('');
+const noteSettings = ref<NoteReminderSettingsDto | null>(null);
 
 /** Tem conta no MoneyAPP ligada à daqui? Ver /integrations/moneyapp/status. */
 const hasMoneyAppLink = ref(false);
@@ -682,7 +718,7 @@ function copyToClipboard(text: string) {
 onMounted(async () => {
   document.addEventListener('keydown', handleEsc);
   try {
-    const [s, p, g, c, link, linkAw] = await Promise.all([
+    const [s, p, g, c, link, linkAw, ns] = await Promise.all([
       api.get<ReminderSettings>('/reminders'),
       api.get<UserPrefs>('/prefs'),
       api.get<TaskGroup[]>('/groups'),
@@ -690,8 +726,10 @@ onMounted(async () => {
       // Falhar aqui não pode derrubar a tela inteira de configurações; sem
       // resposta, trata como quem não tem o vínculo e some com a linha.
       api.get<{ linked: boolean }>('/integrations/moneyapp/status').catch(() => ({ linked: false })),
-      api.get<{ linked: boolean }>('/integrations/astralwave/status').catch(() => ({ linked: false }))
+      api.get<{ linked: boolean }>('/integrations/astralwave/status').catch(() => ({ linked: false })),
+      api.get<NoteReminderSettingsDto>('/note-reminders').catch(() => null)
     ]);
+    noteSettings.value = ns;
     settings.value = s;
     displayNameInput.value = s.displayName || '';
     prefs.value = p;
@@ -727,7 +765,11 @@ async function save() {
   try {
     await Promise.all([
       api.patch<ReminderSettings>('/reminders', settings.value),
-      api.patch<UserPrefs>('/prefs', prefs.value)
+      api.patch<UserPrefs>('/prefs', prefs.value),
+      // O nome do bot é um só: as notas usam o mesmo das tarefas.
+      ...(noteSettings.value
+        ? [api.patch<NoteReminderSettingsDto>('/note-reminders', { ...noteSettings.value, displayName: settings.value.displayName })]
+        : [])
     ]);
     window.location.reload();
     emit('close');
