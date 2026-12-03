@@ -79,6 +79,7 @@ async fn main() {
     let state = AppState::new(pool, config);
     start_scheduler(state.clone());
     todoapp_backend::notes_reminders::start(state.clone());
+    todoapp_backend::mail::worker::start(state.clone());
 
     // Express aceitava `/api/tasks/` igual a `/api/tasks`; o Axum não. Normaliza.
     let app = NormalizePathLayer::trim_trailing_slash().layer(build_app(state));

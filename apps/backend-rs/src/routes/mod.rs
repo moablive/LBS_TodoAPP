@@ -9,6 +9,7 @@ mod calendars;
 mod feed;
 mod groups;
 mod integrations;
+mod mail;
 mod note_folders;
 mod note_reminders;
 pub mod note_workspaces;
@@ -36,6 +37,7 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
         .nest("/prefs", prefs::router())
         .nest("/integrations", integrations::router())
         .nest("/calendars", calendars::router())
+        .nest("/mail", mail::router())
         .nest("/notes", notes::router())
         .nest("/note-folders", note_folders::router())
         .nest("/note-workspaces", note_workspaces::router())
@@ -44,6 +46,7 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
 
     let bot = bot::router()
         .merge(telegram::bot_router())
+        .merge(mail::bot_router())
         .layer(from_fn_with_state(state.clone(), require_bot_key));
 
     Router::new().nest("/feed", feed::router()).nest("/bot", bot).merge(authed)

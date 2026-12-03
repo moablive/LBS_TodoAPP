@@ -197,6 +197,9 @@ async fn rodada(app: &App) -> Result<()> {
     if let Err(e) = crate::notas::lembretes(app).await {
         tracing::error!("Erro no lembrete de notas: {e:#}");
     }
+    if let Err(e) = crate::mail::resumos(app).await {
+        tracing::error!("Erro no resumo de e-mail: {e:#}");
+    }
     let usuarios = app.db.all_bot_users().await?;
     for u in usuarios {
         if let Err(e) = processar(app, &u).await {

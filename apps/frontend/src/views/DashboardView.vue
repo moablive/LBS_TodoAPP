@@ -2,14 +2,14 @@
   <div class="min-h-screen bg-[var(--bg)] text-[var(--text)] flex h-screen overflow-hidden font-sans">
     <!-- Backdrop da gaveta (mobile) -->
     <div
-      v-if="isSidebarOpen && viewMode !== 'calendar' && viewMode !== 'notes'"
+      v-if="isSidebarOpen && viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
       class="fixed inset-0 bg-black/60 z-40 md:hidden"
       @click="isSidebarOpen = false"
     ></div>
 
     <!-- Sidebar (oculta no calendário; no mobile vira gaveta deslizante) -->
     <aside
-      v-if="viewMode !== 'calendar' && viewMode !== 'notes'"
+      v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
       class="bg-[var(--bg-side)] flex flex-col border-r border-black/30 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[290px] max-md:shadow-2xl max-md:transition-transform max-md:duration-200 transition-[width] duration-300"
       :class="[
         isSidebarOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
@@ -239,11 +239,11 @@
          de esticar o flex além da viewport — o scroll fica interno) -->
     <main
       class="flex-1 min-w-0 overflow-hidden flex flex-col bg-[var(--bg)] relative"
-      :class="viewMode === 'notes' ? '' : 'p-4 sm:p-6 lg:p-10'"
+      :class="viewMode === 'notes' || viewMode === 'mail' ? '' : 'p-4 sm:p-6 lg:p-10'"
     >
       <!-- Hamburger (mobile) -->
       <button
-        v-if="viewMode !== 'calendar' && viewMode !== 'notes'"
+        v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
         @click="isSidebarOpen = true"
         class="md:hidden absolute top-4 left-4 z-30 p-2 rounded-lg bg-[var(--bg-hover)] text-[var(--text)]"
         title="Listas"
@@ -265,7 +265,7 @@
             <component :is="mode.icon" class="w-4 h-4" />
           </button>
         </div>
-        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
+        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
           <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
           <input
             v-model="tasksStore.searchQuery"
@@ -301,6 +301,11 @@
       <!-- Notas (carregada sob demanda: o editor Tiptap fica fora do bundle inicial) -->
       <div v-else-if="viewMode === 'notes'" class="flex-1 min-h-0 min-w-0 flex">
         <NotasView />
+      </div>
+
+      <!-- E-mail (caixas IMAP, triagem e propostas de tarefa; carregada sob demanda) -->
+      <div v-else-if="viewMode === 'mail'" class="flex-1 min-h-0 min-w-0 flex">
+        <EmailView />
       </div>
 
 
@@ -650,6 +655,7 @@ import {
   Bars3Icon,
   SwatchIcon,
   DocumentTextIcon,
+  EnvelopeIcon,
   Cog6ToothIcon,
   PhotoIcon,
 } from '@heroicons/vue/24/outline';
@@ -657,6 +663,8 @@ import CalendarView from '@/components/CalendarView.vue';
 import KanbanView from '@/components/KanbanView.vue';
 // Visão Notas (ex-NotesAPP): import dinâmico para o Tiptap só baixar quando alguém abre a aba.
 const NotasView = defineAsyncComponent(() => import('@/components/notas/NotasView.vue'));
+// Visão E-mail: também sob demanda, só baixa quando alguém abre a aba.
+const EmailView = defineAsyncComponent(() => import('@/components/email/EmailView.vue'));
 import TaskDetailsPanel from '@/components/TaskDetailsPanel.vue';
 
 import SettingsModal from '@/components/SettingsModal.vue';
@@ -666,13 +674,14 @@ import { setAppBadge } from '@/composables/useAppBadge';
 const tasksStore = useTasksStore();
 const editingTaskId = ref<string | null>(null);
 
-type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes';
+type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail';
 const viewMode = ref<ViewMode>('calendar');
 const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'list', label: 'Lista (⌘⌃1)', icon: QueueListIcon },
   { id: 'calendar', label: 'Calendário (⌘⌃2)', icon: CalendarDaysIcon },
   { id: 'kanban', label: 'Kanban (⌘⌃3)', icon: ViewColumnsIcon },
   { id: 'notes', label: 'Notas (⌘⌃4)', icon: DocumentTextIcon },
+  { id: 'mail', label: 'E-mail (⌘⌃5)', icon: EnvelopeIcon },
 ];
 
 const isTaskDetailsPanelOpen = ref(false);
@@ -980,8 +989,8 @@ function onTaskDragEnd() {
 }
 
 // Atalhos de visualização: 
-// Mac: ⌘+Ctrl+1 Lista, ⌘+Ctrl+2 Calendário, ⌘+Ctrl+3 Kanban, ⌘+Ctrl+4 Notas
-// Win: Ctrl+Shift+1 Lista, Ctrl+Shift+2 Calendário, Ctrl+Shift+3 Kanban, Ctrl+Shift+4 Notas
+// Mac: ⌘+Ctrl+1 Lista, ⌘+Ctrl+2 Calendário, ⌘+Ctrl+3 Kanban, ⌘+Ctrl+4 Notas, ⌘+Ctrl+5 E-mail
+// Win: Ctrl+Shift+1 Lista, Ctrl+Shift+2 Calendário, Ctrl+Shift+3 Kanban, Ctrl+Shift+4 Notas, Ctrl+Shift+5 E-mail
 function onViewShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
     // Na visão Notas o ⌘N é de lá (nova página).
@@ -999,7 +1008,7 @@ function onViewShortcut(e: KeyboardEvent) {
 
   if (!isMacShortcut && !isWinShortcut) return;
 
-  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes' };
+  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail' };
   const mode = map[e.code];
   if (!mode) return;
   e.preventDefault();

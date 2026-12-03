@@ -35,6 +35,14 @@ pub struct Config {
     pub astralwave_url: String,
     pub app_version: String,
     pub app_build_date: Option<String>,
+    /// Chave AES-256 (base64, 32 bytes) que cifra as senhas das caixas; sem ela o módulo de e-mail fica desligado.
+    pub mail_secret_key: Option<[u8; 32]>,
+    pub mail_sync_minutes: u64,
+    pub mail_max_per_sync: usize,
+    pub ollama_url: String,
+    pub mail_llm_model: String,
+    /// Só para teste local: aceita IMAP sem TLS e em endereço privado.
+    pub mail_test_plain_imap: bool,
 }
 
 fn opt(name: &str) -> Option<String> {
@@ -90,6 +98,17 @@ impl Config {
             ),
         };
 
+        let mail_secret_key = match opt("MAIL_SECRET_KEY") {
+            None => None,
+            Some(v) => {
+                use base64::Engine as _;
+                let raw = base64::engine::general_purpose::STANDARD
+                    .decode(v.as_bytes())
+                    .map_err(|_| "MAIL_SECRET_KEY deve ser base64".to_string())?;
+                Some(<[u8; 32]>::try_from(raw.as_slice()).map_err(|_| "MAIL_SECRET_KEY deve ter 32 bytes".to_string())?)
+            }
+        };
+
         Ok(Self {
             port: num("PORT", 3000u16)?,
             database_url,
@@ -117,6 +136,12 @@ impl Config {
             astralwave_url: opt("ASTRALWAVE_URL").unwrap_or_else(|| "http://astralwave_api:3000".into()),
             app_version: opt("APP_VERSION").unwrap_or_else(|| "0.0.0".into()),
             app_build_date: opt("APP_BUILD_DATE"),
+            mail_secret_key,
+            mail_sync_minutes: num("MAIL_SYNC_MINUTES", 5u64)?.max(1),
+            mail_max_per_sync: num("MAIL_MAX_PER_SYNC", 200usize)?.clamp(1, 1000),
+            ollama_url: opt("OLLAMA_URL").unwrap_or_else(|| "http://server_ollama:11434".into()),
+            mail_llm_model: opt("MAIL_LLM_MODEL").unwrap_or_else(|| "qwen3:8b".into()),
+            mail_test_plain_imap: bool_env("MAIL_TEST_PLAIN_IMAP", false),
         })
     }
 

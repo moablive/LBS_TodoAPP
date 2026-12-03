@@ -9,7 +9,7 @@ use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
-use crate::{api, handlers, notas};
+use crate::{api, handlers, mail, notas};
 
 /// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
 pub async fn handle_update(app: Arc<App>, update: Update) {
@@ -164,6 +164,7 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
         ("🎤 Reunião por Áudio", _) | (_, "/reuniao") => wizard::entrar(app, chat, tg, Cena::Meeting).await,
         ("📝 Minhas Notas", _) | (_, "/notas") => notas::listar(app, chat, tg).await,
         ("🗂️ Meus Workspaces", _) | (_, "/workspaces") => notas::workspaces(app, chat, tg).await,
+        ("📧 Propostas de E-mail", _) | (_, "/emails") => mail::listar(app, chat, tg).await,
         (_, "/nota") => notas::criar(app, chat, tg, &texto).await,
         (_, "/buscar") => notas::buscar(app, chat, tg, &texto).await,
         (_, "/add") => handlers::adicionar(app, chat, tg, &texto).await,
@@ -200,6 +201,11 @@ async fn on_callback(app: &Arc<App>, q: CallbackQuery) -> Result<()> {
     }
     if !autenticar(app, chat, tg).await? {
         return Ok(());
+    }
+
+    // Botões do resumo de e-mail valem fora de qualquer wizard.
+    if let Some((acao, id)) = q.data.as_deref().and_then(mail::ler_callback) {
+        return mail::clique(app, chat, msg.id(), tg, acao, id).await;
     }
 
     let (Some(w), Some(data)) = (app.wizard(chat.0), q.data) else {

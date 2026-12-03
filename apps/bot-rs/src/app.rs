@@ -121,6 +121,7 @@ impl App {
             linha("📝 Adicionar Tarefa", Some("❌ Remover Tarefa")),
             linha("🎤 Reunião por Áudio", None),
             linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")),
+            linha("📧 Propostas de E-mail", None),
         ];
         if self.no_moabinhoia() {
             linhas.push(linha(BOTAO_CASA, None));

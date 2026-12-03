@@ -5,6 +5,8 @@ pub mod calendar;
 pub mod config;
 pub mod error;
 pub mod ics;
+pub mod mail;
+pub mod mail_models;
 pub mod models;
 pub mod notes_models;
 pub mod notes_reminders;

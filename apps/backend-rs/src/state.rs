@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -19,6 +19,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub http: reqwest::Client,
     pub floors: Arc<Mutex<HashMap<String, CachedFloor>>>,
+    /// Contas de e-mail com sincronização em andamento (evita duas ao mesmo tempo).
+    pub mail_busy: Arc<Mutex<HashSet<String>>>,
 }
 
 impl AppState {
@@ -33,6 +35,7 @@ impl AppState {
             config: Arc::new(config),
             http,
             floors: Arc::new(Mutex::new(HashMap::new())),
+            mail_busy: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 }
