@@ -3,8 +3,14 @@
     <div class="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-white/10 transform transition-all max-h-[90vh] flex flex-col">
       <div class="p-6 overflow-y-auto custom-scrollbar flex-1">
         <div class="flex items-center gap-3 mb-5">
-          <Cog6ToothIcon class="w-6 h-6 text-[var(--accent)]" />
-          <h2 class="text-xl font-semibold text-[var(--text)]">Configurações</h2>
+          <div class="w-12 h-12 rounded-full overflow-hidden bg-[var(--accent)] text-white font-semibold text-lg flex items-center justify-center shrink-0">
+            <img v-if="fotoPerfil" :src="fotoPerfil" alt="" class="w-full h-full object-cover" />
+            <template v-else>{{ inicialDaConta() }}</template>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-xl font-semibold text-[var(--text)] flex items-center gap-2"><Cog6ToothIcon class="w-5 h-5 text-[var(--accent)]" /> Configurações</h2>
+            <p class="text-[12px] text-[var(--muted)] truncate">{{ emailDoToken() }} · a foto é a do MoneyAPP</p>
+          </div>
         </div>
 
         <div v-if="isLoading" class="text-[var(--muted)] text-sm py-8 text-center">Carregando…</div>
@@ -508,6 +514,7 @@ import {
 import ToggleSwitch from './ToggleSwitch.vue';
 import TelegramLinkCard from './TelegramLinkCard.vue';
 import SegurancaConta from './SegurancaConta.vue';
+import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';
 
@@ -564,6 +571,7 @@ const isCustomAccent = computed(
   () => !accentPresets.includes(theme.accent.value.toLowerCase())
 );
 
+const { fotoPerfil } = useFotoPerfil();
 const isLoading = ref(true);
 const isSaving = ref(false);
 

@@ -1,4 +1,5 @@
-//! Cliente IMAP somente leitura (EXAMINE + BODY.PEEK: não marca nada como lido no servidor).
+//! Cliente IMAP: leitura com EXAMINE + BODY.PEEK (não marca nada como lido no servidor); as únicas escritas são
+//! mover e apagar uma mensagem a pedido do usuário (`move_one`).
 //!
 //! O host vem do usuário, então a conexão só vai para endereço público (mesma regra do feed de
 //! calendário). TLS é obrigatório; o modo sem TLS existe só para teste local, ligado por variável.
@@ -81,22 +82,29 @@ fn imap_err(e: async_imap::error::Error) -> ImapError {
 fn tls_config() -> Arc<rustls::ClientConfig> {
     static CFG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     CFG.get_or_init(|| {
-        let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-        let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
-            .expect("versões TLS")
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+        let roots = rustls::RootCertStore {
+            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+        };
+        let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .expect("versões TLS")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
         Arc::new(cfg)
     })
     .clone()
 }
 
 async fn resolve(t: &Target) -> Result<SocketAddr, ImapError> {
-    let addrs = timeout(CONNECT_TIMEOUT, tokio::net::lookup_host((t.host.as_str(), t.port)))
-        .await
-        .map_err(|_| net("DNS demorou demais"))?
-        .map_err(|e| net(format!("DNS: {e}")))?;
+    let addrs = timeout(
+        CONNECT_TIMEOUT,
+        tokio::net::lookup_host((t.host.as_str(), t.port)),
+    )
+    .await
+    .map_err(|_| net("DNS demorou demais"))?
+    .map_err(|e| net(format!("DNS: {e}")))?;
     let mut any = false;
     for a in addrs {
         any = true;
@@ -104,7 +112,11 @@ async fn resolve(t: &Target) -> Result<SocketAddr, ImapError> {
             return Ok(a);
         }
     }
-    Err(net(if any { "endereço do servidor não é público" } else { "servidor não encontrado" }))
+    Err(net(if any {
+        "endereço do servidor não é público"
+    } else {
+        "servidor não encontrado"
+    }))
 }
 
 async fn tcp_connect(t: &Target) -> Result<TcpStream, ImapError> {
@@ -115,12 +127,19 @@ async fn tcp_connect(t: &Target) -> Result<TcpStream, ImapError> {
         .map_err(|e| net(format!("conexão: {e}")))
 }
 
-async fn tls_connect(tcp: TcpStream, t: &Target) -> Result<tokio_rustls::client::TlsStream<TcpStream>, ImapError> {
-    let name = rustls::pki_types::ServerName::try_from(t.host.clone()).map_err(|_| net("nome do servidor inválido"))?;
-    timeout(CONNECT_TIMEOUT, TlsConnector::from(tls_config()).connect(name, tcp))
-        .await
-        .map_err(|_| net("TLS demorou demais"))?
-        .map_err(|e| net(format!("TLS: {e}")))
+async fn tls_connect(
+    tcp: TcpStream,
+    t: &Target,
+) -> Result<tokio_rustls::client::TlsStream<TcpStream>, ImapError> {
+    let name = rustls::pki_types::ServerName::try_from(t.host.clone())
+        .map_err(|_| net("nome do servidor inválido"))?;
+    timeout(
+        CONNECT_TIMEOUT,
+        TlsConnector::from(tls_config()).connect(name, tcp),
+    )
+    .await
+    .map_err(|_| net("TLS demorou demais"))?
+    .map_err(|e| net(format!("TLS: {e}")))
 }
 
 type Sess<S> = async_imap::Session<S>;
@@ -157,6 +176,197 @@ pub async fn test_login(t: &Target) -> Result<(), ImapError> {
     Ok(())
 }
 
+/// Nome de pasta IMAP (UTF-7 modificado, RFC 3501: "&2D3czA-" = 📁) para texto normal. Se algo não decodifica, devolve o original.
+pub fn decode_utf7(s: &str) -> String {
+    use base64::Engine;
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        let Some(j) = after.find('-') else {
+            return s.to_string();
+        };
+        let chunk = &after[..j];
+        if chunk.is_empty() {
+            out.push('&');
+        } else {
+            let b64 = chunk.replace(',', "/");
+            let Ok(bytes) =
+                base64::engine::general_purpose::STANDARD_NO_PAD.decode(b64.trim_end_matches('='))
+            else {
+                return s.to_string();
+            };
+            let units: Vec<u16> = bytes
+                .chunks_exact(2)
+                .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                .collect();
+            let Ok(txt) = String::from_utf16(&units) else {
+                return s.to_string();
+            };
+            out.push_str(&txt);
+        }
+        rest = &after[j + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+#[derive(Debug, Clone)]
+pub struct FolderInfo {
+    pub name: String,
+    /// inbox, sent, drafts, junk, trash, archive, all, flagged, important ou other.
+    pub role: &'static str,
+}
+
+fn role_of(name: &str, attrs: &[async_imap::types::NameAttribute<'_>]) -> &'static str {
+    use async_imap::types::NameAttribute as A;
+    if name.eq_ignore_ascii_case("INBOX") {
+        return "inbox";
+    }
+    for a in attrs {
+        match a {
+            A::Sent => return "sent",
+            A::Drafts => return "drafts",
+            A::Junk => return "junk",
+            A::Trash => return "trash",
+            A::Archive => return "archive",
+            A::All => return "all",
+            A::Flagged => return "flagged",
+            A::Extension(x) if x.eq_ignore_ascii_case("\\Important") => return "important",
+            _ => {}
+        }
+    }
+    // Servidores sem SPECIAL-USE (ex.: o próprio nome da pasta diz o papel).
+    let n = name.to_lowercase();
+    let has = |ws: &[&str]| ws.iter().any(|w| n.contains(w));
+    if has(&["sent", "enviad"]) {
+        "sent"
+    } else if has(&["draft", "rascunho"]) {
+        "drafts"
+    } else if has(&["spam", "junk", "lixo eletr"]) {
+        "junk"
+    } else if has(&["trash", "lixeira", "deleted", "excluíd", "excluid"]) {
+        "trash"
+    } else if has(&["archive", "arquiv"]) {
+        "archive"
+    } else {
+        "other"
+    }
+}
+
+/// Lista as pastas selecionáveis da conta (sem as `\Noselect`).
+pub async fn list_folders(t: &Target) -> Result<Vec<FolderInfo>, ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        list_inner(open(tcp, t).await?).await
+    } else {
+        list_inner(open(tls_connect(tcp, t).await?, t).await?).await
+    }
+}
+
+async fn list_inner<S>(mut s: Sess<S>) -> Result<Vec<FolderInfo>, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let result = async {
+        let stream = timeout(OP_TIMEOUT, s.list(Some(""), Some("*")))
+            .await
+            .map_err(|_| net("LIST demorou"))?
+            .map_err(imap_err)?;
+        let names: Vec<_> = timeout(OP_TIMEOUT, stream.try_collect())
+            .await
+            .map_err(|_| net("LIST demorou"))?
+            .map_err(imap_err)?;
+        Ok(names
+            .iter()
+            .filter(|n| {
+                !n.attributes()
+                    .iter()
+                    .any(|a| matches!(a, async_imap::types::NameAttribute::NoSelect))
+            })
+            .map(|n| FolderInfo {
+                name: n.name().to_string(),
+                role: role_of(n.name(), n.attributes()),
+            })
+            .collect())
+    }
+    .await;
+    let _ = s.logout().await;
+    result
+}
+
+/// Baixa uma mensagem pelo UID, só leitura (usado para exibir mensagens guardadas antes do HTML existir).
+/// `None` = a pasta mudou de UIDVALIDITY ou a mensagem não existe mais no servidor.
+pub async fn fetch_one(t: &Target, folder: &str, uidvalidity: u32, uid: u32) -> Result<Option<Vec<u8>>, ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        one_inner(open(tcp, t).await?, folder, uidvalidity, uid).await
+    } else {
+        one_inner(open(tls_connect(tcp, t).await?, t).await?, folder, uidvalidity, uid).await
+    }
+}
+
+async fn one_inner<S>(mut s: Sess<S>, folder: &str, uidvalidity: u32, uid: u32) -> Result<Option<Vec<u8>>, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let result = async {
+        let mailbox = timeout(OP_TIMEOUT, s.examine(folder)).await.map_err(|_| net("EXAMINE demorou"))?.map_err(imap_err)?;
+        if mailbox.uid_validity != Some(uidvalidity) {
+            return Ok(None);
+        }
+        let query = format!("(UID BODY.PEEK[]<0.{PARTIAL_BYTES}>)");
+        let stream = timeout(OP_TIMEOUT, s.uid_fetch(uid.to_string(), &query)).await.map_err(|_| net("FETCH demorou"))?.map_err(imap_err)?;
+        let fetched: Vec<_> = timeout(OP_TIMEOUT, stream.try_collect()).await.map_err(|_| net("FETCH demorou"))?.map_err(imap_err)?;
+        Ok(fetched.iter().find_map(|f| f.body().map(<[u8]>::to_vec)))
+    }
+    .await;
+    let _ = s.logout().await;
+    result
+}
+
+/// Move uma mensagem para `dest` (UID MOVE; sem a extensão, UID COPY + marca `\Deleted` + UID EXPUNGE) ou, com
+/// `dest = None`, apaga de vez (marca `\Deleted` + UID EXPUNGE). Confere o UIDVALIDITY: se a pasta foi recriada
+/// no servidor, o UID não vale mais e nada é tocado (`Ok(false)`).
+pub async fn move_one(t: &Target, folder: &str, uidvalidity: u32, uid: u32, dest: Option<&str>) -> Result<bool, ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        move_inner(open(tcp, t).await?, folder, uidvalidity, uid, dest).await
+    } else {
+        move_inner(open(tls_connect(tcp, t).await?, t).await?, folder, uidvalidity, uid, dest).await
+    }
+}
+
+async fn move_inner<S>(mut s: Sess<S>, folder: &str, uidvalidity: u32, uid: u32, dest: Option<&str>) -> Result<bool, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let result = async {
+        let mailbox = timeout(OP_TIMEOUT, s.select(folder)).await.map_err(|_| net("SELECT demorou"))?.map_err(imap_err)?;
+        if mailbox.uid_validity != Some(uidvalidity) {
+            return Ok(false);
+        }
+        let set = uid.to_string();
+        if let Some(dest) = dest {
+            let moved = timeout(OP_TIMEOUT, s.uid_mv(&set, dest)).await.map_err(|_| net("MOVE demorou"))?;
+            if moved.is_ok() {
+                return Ok(true);
+            }
+            // Servidor sem MOVE: copia e só então apaga o original.
+            timeout(OP_TIMEOUT, s.uid_copy(&set, dest)).await.map_err(|_| net("COPY demorou"))?.map_err(imap_err)?;
+        }
+        let flagged = timeout(OP_TIMEOUT, s.uid_store(&set, "+FLAGS.SILENT (\\Deleted)")).await.map_err(|_| net("STORE demorou"))?.map_err(imap_err)?;
+        let _: Vec<_> = timeout(OP_TIMEOUT, flagged.try_collect()).await.map_err(|_| net("STORE demorou"))?.map_err(imap_err)?;
+        let gone = timeout(OP_TIMEOUT, s.uid_expunge(&set)).await.map_err(|_| net("EXPUNGE demorou"))?.map_err(imap_err)?;
+        let _: Vec<_> = timeout(OP_TIMEOUT, gone.try_collect()).await.map_err(|_| net("EXPUNGE demorou"))?.map_err(imap_err)?;
+        Ok(true)
+    }
+    .await;
+    let _ = s.logout().await;
+    result
+}
+
 /// Traz as mensagens novas da pasta. `cursor` = (uidvalidity, último uid já processado).
 pub async fn fetch_new(
     t: &Target,
@@ -169,7 +379,14 @@ pub async fn fetch_new(
     if t.test_plain {
         fetch_inner(open(tcp, t).await?, folder, cursor, since_days, max).await
     } else {
-        fetch_inner(open(tls_connect(tcp, t).await?, t).await?, folder, cursor, since_days, max).await
+        fetch_inner(
+            open(tls_connect(tcp, t).await?, t).await?,
+            folder,
+            cursor,
+            since_days,
+            max,
+        )
+        .await
     }
 }
 
@@ -183,19 +400,97 @@ async fn fetch_inner<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
 {
-    let result = async {
-        let mailbox = timeout(OP_TIMEOUT, s.examine(folder)).await.map_err(|_| net("EXAMINE demorou"))?.map_err(imap_err)?;
-        let uidvalidity = mailbox.uid_validity.ok_or_else(|| net("servidor sem UIDVALIDITY"))?;
+    let result = fetch_folder(&mut s, folder, cursor, since_days, max).await;
+    let _ = s.logout().await;
+    result
+}
+
+/// Uma pasta a buscar: nome e cursor (uidvalidity, último uid).
+pub type FolderJob = (String, Option<(u32, u32)>);
+
+/// Busca várias pastas numa conexão só (um login para a conta inteira, em vez de um por pasta). O erro de uma
+/// pasta não derruba as outras; falha de conexão ou de login devolve `Err` para a conta toda.
+pub async fn fetch_many(
+    t: &Target,
+    jobs: &[FolderJob],
+    since_days: i64,
+    max: usize,
+) -> Result<Vec<(String, Result<Batch, ImapError>)>, ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        many_inner(open(tcp, t).await?, jobs, since_days, max).await
+    } else {
+        many_inner(
+            open(tls_connect(tcp, t).await?, t).await?,
+            jobs,
+            since_days,
+            max,
+        )
+        .await
+    }
+}
+
+async fn many_inner<S>(
+    mut s: Sess<S>,
+    jobs: &[FolderJob],
+    since_days: i64,
+    max: usize,
+) -> Result<Vec<(String, Result<Batch, ImapError>)>, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let mut out = Vec::with_capacity(jobs.len());
+    for (folder, cursor) in jobs {
+        let r = fetch_folder(&mut s, folder, *cursor, since_days, max).await;
+        // Conexão caída no meio: não adianta tentar as próximas pastas.
+        let dead = matches!(&r, Err(ImapError::Network(_)));
+        out.push((folder.clone(), r));
+        if dead {
+            break;
+        }
+    }
+    let _ = s.logout().await;
+    Ok(out)
+}
+
+async fn fetch_folder<S>(
+    s: &mut Sess<S>,
+    folder: &str,
+    cursor: Option<(u32, u32)>,
+    since_days: i64,
+    max: usize,
+) -> Result<Batch, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    async {
+        let mailbox = timeout(OP_TIMEOUT, s.examine(folder))
+            .await
+            .map_err(|_| net("EXAMINE demorou"))?
+            .map_err(imap_err)?;
+        let uidvalidity = mailbox
+            .uid_validity
+            .ok_or_else(|| net("servidor sem UIDVALIDITY"))?;
         let reset = cursor.is_none_or(|(v, _)| v != uidvalidity);
 
         let query = if reset {
             let since = (Utc::now() - chrono::Duration::days(since_days.max(1))).format("%d-%b-%Y");
             format!("SINCE {since}")
         } else {
-            format!("UID {}:*", cursor.map_or(1, |(_, last)| last.saturating_add(1)))
+            format!(
+                "UID {}:*",
+                cursor.map_or(1, |(_, last)| last.saturating_add(1))
+            )
         };
-        let found = timeout(OP_TIMEOUT, s.uid_search(&query)).await.map_err(|_| net("SEARCH demorou"))?.map_err(imap_err)?;
-        let floor = if reset { 0 } else { cursor.map_or(0, |(_, l)| l) };
+        let found = timeout(OP_TIMEOUT, s.uid_search(&query))
+            .await
+            .map_err(|_| net("SEARCH demorou"))?
+            .map_err(imap_err)?;
+        let floor = if reset {
+            0
+        } else {
+            cursor.map_or(0, |(_, l)| l)
+        };
         let mut uids: Vec<u32> = found.into_iter().filter(|u| *u > floor).collect();
         uids.sort_unstable();
         let highest_uid = uids.last().copied().unwrap_or(floor);
@@ -208,23 +503,54 @@ where
 
         let mut mails = Vec::with_capacity(uids.len());
         for chunk in uids.chunks(FETCH_CHUNK) {
-            let set = chunk.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+            let set = chunk
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
             let query = format!("(UID FLAGS INTERNALDATE BODY.PEEK[]<0.{PARTIAL_BYTES}>)");
-            let stream = timeout(OP_TIMEOUT, s.uid_fetch(&set, &query)).await.map_err(|_| net("FETCH demorou"))?.map_err(imap_err)?;
-            let fetched: Vec<_> = timeout(OP_TIMEOUT, stream.try_collect()).await.map_err(|_| net("FETCH demorou"))?.map_err(imap_err)?;
+            let stream = timeout(OP_TIMEOUT, s.uid_fetch(&set, &query))
+                .await
+                .map_err(|_| net("FETCH demorou"))?
+                .map_err(imap_err)?;
+            let fetched: Vec<_> = timeout(OP_TIMEOUT, stream.try_collect())
+                .await
+                .map_err(|_| net("FETCH demorou"))?
+                .map_err(imap_err)?;
             for f in fetched {
-                let (Some(uid), Some(body)) = (f.uid, f.body()) else { continue };
+                let (Some(uid), Some(body)) = (f.uid, f.body()) else {
+                    continue;
+                };
                 mails.push(RawMail {
                     uid,
                     internal_date: f.internal_date().map(|d| d.naive_utc()),
-                    seen: f.flags().any(|fl| matches!(fl, async_imap::types::Flag::Seen)),
+                    seen: f
+                        .flags()
+                        .any(|fl| matches!(fl, async_imap::types::Flag::Seen)),
                     raw: body.to_vec(),
                 });
             }
         }
-        Ok(Batch { uidvalidity, reset, mails, highest_uid })
+        Ok(Batch {
+            uidvalidity,
+            reset,
+            mails,
+            highest_uid,
+        })
     }
-    .await;
-    let _ = s.logout().await;
-    result
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_utf7;
+
+    #[test]
+    fn decodifica_utf7_do_imap() {
+        assert_eq!(decode_utf7("INBOX"), "INBOX");
+        assert_eq!(decode_utf7("01 &2D3csA- Finan&AOc-as/Bancos antigos"), "01 💰 Finanças/Bancos antigos");
+        assert_eq!(decode_utf7("Tom &- Jerry"), "Tom & Jerry");
+        assert!(decode_utf7("12 &2D3dEA- Contas e Seguran&AOc-a/Google").ends_with(" Contas e Segurança/Google"));
+        assert_eq!(decode_utf7("quebrado &abc"), "quebrado &abc");
+    }
 }

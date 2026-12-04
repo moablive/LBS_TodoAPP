@@ -4,9 +4,11 @@
 //! tamanhos limitados.
 
 use chrono::{DateTime, NaiveDateTime};
-use mail_parser::MessageParser;
+use mail_parser::{MessageParser, PartType};
 
 pub const MAX_BODY_CHARS: usize = 20_000;
+/// Teto do HTML guardado para exibição (depois de limpo).
+const MAX_HTML_CHARS: usize = 300_000;
 const SNIPPET_CHARS: usize = 200;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -17,6 +19,8 @@ pub struct ParsedMail {
     pub to_text: Option<String>,
     pub subject: String,
     pub body_text: String,
+    /// HTML limpo para exibir a mensagem como no original (vazio se não coube ou não há corpo).
+    pub body_html: String,
     pub snippet: String,
     pub sent_at: Option<NaiveDateTime>,
     /// Lista, newsletter ou resposta automática (cabeçalhos List-*, Precedence, Auto-Submitted).
@@ -31,6 +35,37 @@ fn clip(s: &str, max: usize) -> String {
 fn one_line(s: &str, max: usize) -> String {
     let joined = s.split_whitespace().collect::<Vec<_>>().join(" ");
     clip(&joined, max)
+}
+
+/// Limpa o HTML de terceiros para exibição: sem scripts, formulários, quadros, objetos nem manipuladores de evento; só
+/// http, https, mailto e tel nos links. Estilos (bloco e atributo) ficam para o layout parecer com o original — quem exibe
+/// isola o resultado num quadro sem scripts e com CSP que bloqueia rede (imagens remotas só se o usuário pedir).
+pub fn sanitize_html(raw: &str) -> String {
+    let raw: String = raw.chars().filter(|c| *c != '\0').take(MAX_HTML_CHARS * 2).collect();
+    let mut b = ammonia::Builder::default();
+    b.add_tags(["style", "center", "font", "u", "s", "strike", "big", "small", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "hr"])
+        .rm_clean_content_tags(["style"])
+        .add_clean_content_tags(["title"])
+        .add_generic_attributes(["style", "class", "id", "align", "valign", "width", "height", "bgcolor", "color", "border", "cellpadding", "cellspacing", "colspan", "rowspan", "dir", "lang", "face", "size", "title"])
+        .add_tag_attributes("img", ["src", "alt"])
+        .url_schemes(["http", "https", "mailto", "tel"].into_iter().collect())
+        .link_rel(Some("noopener noreferrer nofollow"));
+    let clean = b.clean(&raw).to_string();
+    if clean.chars().count() > MAX_HTML_CHARS {
+        // Cortar no meio deixaria tags abertas: mensagens enormes caem na versão em texto.
+        return String::new();
+    }
+    clean
+}
+
+fn escape_html(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+/// Mensagem só de texto: mostra o texto inteiro (com citação e assinatura), em um bloco que preserva as quebras.
+fn text_as_html(text: &str) -> String {
+    let t: String = text.chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(MAX_HTML_CHARS / 2).collect();
+    format!("<pre style=\"white-space:pre-wrap;word-wrap:break-word;font-family:inherit;margin:0\">{}</pre>", escape_html(&t))
 }
 
 /// Remove citação (`>`), assinatura (`-- `), linhas em excesso e controles. Limita o tamanho.
@@ -55,7 +90,11 @@ pub fn clean_body(raw: &str) -> String {
         }
         out.push(l);
     }
-    let text: String = out.join("\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).collect();
+    let text: String = out
+        .join("\n")
+        .chars()
+        .filter(|c| *c == '\n' || *c == '\t' || !c.is_control())
+        .collect();
     clip(text.trim(), MAX_BODY_CHARS)
 }
 
@@ -65,15 +104,31 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
     let (from_name, from_email) = msg
         .from()
         .and_then(|a| a.first())
-        .map(|a| (a.name().map(|n| one_line(n, 120)).filter(|n| !n.is_empty()), a.address().unwrap_or("").to_lowercase()))
+        .map(|a| {
+            (
+                a.name().map(|n| one_line(n, 120)).filter(|n| !n.is_empty()),
+                a.address().unwrap_or("").to_lowercase(),
+            )
+        })
         .unwrap_or((None, String::new()));
 
     let to_text = msg.to().map(|a| {
-        a.iter().filter_map(|x| x.address()).collect::<Vec<_>>().join(", ")
+        a.iter()
+            .filter_map(|x| x.address())
+            .collect::<Vec<_>>()
+            .join(", ")
     });
 
     let body = msg.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
     let body_text = clean_body(&body);
+    let has_html = msg.html_body.iter().any(|i| matches!(msg.parts.get(*i as usize).map(|p| &p.body), Some(PartType::Html(_))));
+    let body_html = if has_html {
+        msg.body_html(0).map(|h| sanitize_html(&h)).unwrap_or_default()
+    } else if body.trim().is_empty() {
+        String::new()
+    } else {
+        text_as_html(&body)
+    };
 
     let header = |name: &str| msg.header_raw(name).map(|v| v.trim().to_lowercase());
     let is_bulk = msg.header_raw("List-Unsubscribe").is_some()
@@ -89,7 +144,11 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
         subject: one_line(msg.subject().unwrap_or(""), 300),
         snippet: one_line(&body_text, SNIPPET_CHARS),
         body_text,
-        sent_at: msg.date().and_then(|d| DateTime::from_timestamp(d.to_timestamp(), 0)).map(|d| d.naive_utc()),
+        body_html,
+        sent_at: msg
+            .date()
+            .and_then(|d| DateTime::from_timestamp(d.to_timestamp(), 0))
+            .map(|d| d.naive_utc()),
         is_bulk,
     })
 }
@@ -118,6 +177,26 @@ mod tests {
     fn list_headers_mark_bulk() {
         let raw = "From: n@loja.com\r\nSubject: Promo\r\nList-Unsubscribe: <mailto:x@loja.com>\r\n\r\nOferta\r\n";
         assert!(parse(raw.as_bytes()).unwrap().is_bulk);
+    }
+
+    #[test]
+    fn html_is_sanitized_but_keeps_layout() {
+        let raw = "From: a@b.com\r\nSubject: h\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<html><head><title>Titulo do assunto</title><style>p{color:red}</style></head><body onload=\"x()\"><script>alert(1)</script><table bgcolor=\"#fff\"><tr><td style=\"color:blue\"><a href=\"javascript:alert(1)\">ruim</a> <a href=\"https://ok.com\">bom</a><img src=\"https://t.com/p.gif\" onerror=\"y()\"></td></tr></table><form action=\"x\"><input></form><iframe src=\"https://x\"></iframe></body></html>\r\n";
+        let h = parse(raw.as_bytes()).unwrap().body_html;
+        assert!(h.contains("<table") && h.contains("color:blue") && h.contains("p{color:red}"));
+        assert!(!h.contains("Titulo do assunto"));
+        assert!(h.contains("https://ok.com") && h.contains("https://t.com/p.gif"));
+        for ruim in ["<script", "alert(1)", "onload", "onerror", "javascript:", "<form", "<iframe", "<input"] {
+            assert!(!h.contains(ruim), "sobrou {ruim}: {h}");
+        }
+    }
+
+    #[test]
+    fn plain_text_shows_whole_message_in_pre() {
+        let p = parse(SIMPLE.as_bytes()).unwrap();
+        assert!(p.body_html.starts_with("<pre") && p.body_html.contains("citação antiga") && p.body_html.contains("Maria"));
+        let raw = "From: a@b.com\r\nSubject: h\r\n\r\n<script>x</script> oi\r\n";
+        assert!(!parse(raw.as_bytes()).unwrap().body_html.contains("<script"));
     }
 
     #[test]

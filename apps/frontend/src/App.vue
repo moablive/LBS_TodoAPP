@@ -6,7 +6,8 @@
   <ConfirmDialog />
 
   <!-- Fora do router-view de proposito: sobrevivem a troca de rota. -->
-  <VersionBadge />
+  <!-- No dashboard o par Reload/versão mora dentro da barra inferior (BarraPerfil). -->
+  <VersionBadge v-if="route.name !== 'dashboard'" />
   <!-- Oferta de instalar o PWA — no topo, para não disputar o rodapé com o
        aviso de versão quando os dois caírem na mesma carga. -->
   <InstallBanner />
@@ -15,12 +16,15 @@
 
 <script setup lang="ts">
 import { watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useTasksStore } from '@/stores/tasks';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InstallBanner from '@/components/InstallBanner.vue';
 import UpdateBanner from '@/components/UpdateBanner.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
+
+const route = useRoute();
 
 // Initialize auth state
 useAuthStore();

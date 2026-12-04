@@ -1,5 +1,7 @@
 <template>
-  <div class="min-h-screen bg-[var(--bg)] text-[var(--text)] flex h-screen overflow-hidden font-sans">
+  <div class="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col h-screen h-[100dvh] overflow-hidden font-sans">
+    <div class="flex flex-1 min-h-0 min-w-0">
+
     <!-- Backdrop da gaveta (mobile) -->
     <div
       v-if="isSidebarOpen && viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
@@ -225,12 +227,6 @@
             <svg v-if="isSidebarMinimized" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5m-6-15l7.5 7.5-7.5 7.5" /></svg>
             <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5" /></svg>
           </button>
-          <button class="flex items-center text-[var(--muted)] hover:text-[var(--accent)] transition-colors" @click="isSettingsOpen = true" title="Configurações">
-            <Cog6ToothIcon class="w-5 h-5" />
-          </button>
-          <button class="flex items-center text-[var(--muted)] hover:text-[#ff3b30] transition-colors" @click="logout" title="Logout">
-            <ArrowRightOnRectangleIcon class="w-5 h-5" />
-          </button>
         </div>
       </div>
     </aside>
@@ -300,7 +296,7 @@
 
       <!-- Notas (carregada sob demanda: o editor Tiptap fica fora do bundle inicial) -->
       <div v-else-if="viewMode === 'notes'" class="flex-1 min-h-0 min-w-0 flex">
-        <NotasView @open-settings="isSettingsOpen = true" />
+        <NotasView />
       </div>
 
       <!-- E-mail (caixas IMAP, triagem e propostas de tarefa; carregada sob demanda) -->
@@ -405,6 +401,8 @@
         </div>
       </div>
     </main>
+    </div>
+    <BarraPerfil :notas="viewMode === 'notes'" @settings="isSettingsOpen = true" @logout="logout" />
   </div>
 
   <!-- Add Group Modal -->
@@ -639,7 +637,6 @@ import {
   ListBulletIcon,
   PlusCircleIcon,
   MagnifyingGlassIcon,
-  ArrowRightOnRectangleIcon,
   FolderIcon,
   BriefcaseIcon,
   ShoppingCartIcon,
@@ -656,7 +653,6 @@ import {
   SwatchIcon,
   DocumentTextIcon,
   EnvelopeIcon,
-  Cog6ToothIcon,
   PhotoIcon,
 } from '@heroicons/vue/24/outline';
 import CalendarView from '@/components/CalendarView.vue';
@@ -668,6 +664,7 @@ const EmailView = defineAsyncComponent(() => import('@/components/email/EmailVie
 import TaskDetailsPanel from '@/components/TaskDetailsPanel.vue';
 
 import SettingsModal from '@/components/SettingsModal.vue';
+import BarraPerfil from '@/components/BarraPerfil.vue';
 import '@/composables/useTheme'; // aplica o tema salvo já no carregamento
 import { setAppBadge } from '@/composables/useAppBadge';
 

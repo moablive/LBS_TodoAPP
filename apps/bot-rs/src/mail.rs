@@ -1,4 +1,4 @@
-//! E-mail no bot: resumo diário das propostas de tarefa, /emails e os botões
+//! E-mail no bot: resumo diário das propostas de tarefa, /emails, /novos (não lidos) e os botões
 //! [✅ Criar tarefa] [🚫 Ignorar].
 //!
 //! Remetente, assunto e título vêm de e-mail de terceiros: tudo que entra no
@@ -10,13 +10,15 @@ use chrono::NaiveDate;
 use teloxide::types::{ChatId, InlineKeyboardMarkup, MessageId};
 
 use crate::app::{App, inline};
-use crate::db_mail::{DestinoResumoMail, PropostaMail};
+use crate::db_mail::{DestinoResumoMail, EmailNovo, PropostaMail};
 use crate::fmt::{data_hora_br, esc_html};
 use crate::tempo::carimbo_para_parede;
 
 /// Quantas propostas vão no resumo diário e na lista de /emails.
 const LIMITE_RESUMO: i64 = 5;
 const LIMITE_LISTA: i64 = 10;
+/// Quantos não lidos o `/novos` mostra.
+const LIMITE_NOVOS: i64 = 10;
 const LIMITE_TITULO: usize = 120;
 const LIMITE_RESUMO_TEXTO: usize = 300;
 const LIMITE_ASSUNTO: usize = 100;
@@ -169,6 +171,67 @@ pub async fn listar(app: &App, chat: ChatId, tg: i64) -> Result<()> {
     enviar_propostas(app, chat, &propostas).await
 }
 
+fn icone_categoria(c: &str) -> &'static str {
+    match c {
+        "action_needed" => "🟠",
+        "fyi" => "🔵",
+        "newsletter" => "🟣",
+        "noise" => "⚪",
+        _ => "✉️",
+    }
+}
+
+fn linha_do_novo(e: &EmailNovo) -> String {
+    let de = match e.from_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => cortar(n, 50),
+        None => cortar(&e.from_email, 50),
+    };
+    let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
+    let assunto = if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto };
+    format!(
+        "{} <b>{}</b>\n{}\n<i>{} · {}</i>",
+        icone_categoria(&e.category),
+        esc_html(&de),
+        esc_html(&assunto),
+        data_hora_br(carimbo_para_parede(e.received_at)),
+        esc_html(&cortar(&e.account_label, 40)),
+    )
+}
+
+pub fn texto_dos_novos(total: i64, emails: &[EmailNovo]) -> String {
+    let plural = if total == 1 { "e-mail não lido" } else { "e-mails não lidos" };
+    let mut t = format!("📬 <b>{total} {plural}</b> na caixa de entrada\n");
+    for e in emails {
+        t += &format!("\n{}\n", linha_do_novo(e));
+    }
+    if total > emails.len() as i64 {
+        t += &format!("\n<i>Mostrando os {} mais recentes; o resto está na visão E-mail do TodoAPP.</i>", emails.len());
+    }
+    t
+}
+
+/// `/novos`: os não lidos das caixas de entrada de todas as contas.
+pub async fn novos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
+    let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
+    let (emails, total) = match (
+        app.db.emails_novos(&user_id, LIMITE_NOVOS).await,
+        app.db.total_de_emails_novos(&user_id).await,
+    ) {
+        (Ok(e), Ok(t)) => (e, t),
+        (Err(e), _) | (_, Err(e)) => {
+            tracing::error!("[mail] erro ao buscar e-mails novos: {e:#}");
+            app.plain(chat, "⚠️ Não consegui buscar os e-mails agora. Tente de novo em instantes.").await?;
+            return Ok(());
+        }
+    };
+    if emails.is_empty() {
+        app.plain(chat, "📭 Nenhum e-mail novo na caixa de entrada.").await?;
+        return Ok(());
+    }
+    app.html(chat, &texto_dos_novos(total, &emails)).await?;
+    Ok(())
+}
+
 /// Cron de minuto: no horário de cada usuário, um resumo por dia.
 pub async fn resumos(app: &App) -> Result<()> {
     let agora = crate::tempo::agora_local();
@@ -229,6 +292,23 @@ mod testes {
     use chrono::NaiveDate;
 
     const UUID: &str = "123e4567-e89b-12d3-a456-426614174000";
+
+    #[test]
+    fn novos_escapa_html_e_avisa_do_resto() {
+        let e = EmailNovo {
+            from_name: Some("<b>Loja</b>".into()),
+            from_email: "x@loja.com".into(),
+            subject: String::new(),
+            account_label: "Pessoal".into(),
+            category: "action_needed".into(),
+            received_at: NaiveDate::from_ymd_opt(2026, 12, 4).unwrap().and_hms_opt(12, 0, 0).unwrap(),
+        };
+        let t = texto_dos_novos(15, &[e]);
+        assert!(t.contains("15 e-mails não lidos"));
+        assert!(t.contains("&lt;b&gt;Loja"));
+        assert!(t.contains("(sem assunto)") && t.contains("🟠") && t.contains("Mostrando os 1"));
+        assert!(texto_dos_novos(1, &[]).contains("1 e-mail não lido"));
+    }
 
     fn proposta() -> PropostaMail {
         PropostaMail {

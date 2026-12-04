@@ -2,7 +2,7 @@
 
 export type MailProvider = 'gmail' | 'imap';
 export type MailAccountStatus = 'pending' | 'ok' | 'error';
-export type MailCategory = 'pending' | 'action_needed' | 'fyi' | 'newsletter' | 'noise';
+export type MailCategory = 'pending' | 'action_needed' | 'fyi' | 'newsletter' | 'noise' | 'none';
 export type MailPriority = 'low' | 'medium' | 'high';
 export type MailSuggestionStatus = 'pending' | 'approved' | 'dismissed';
 
@@ -34,11 +34,14 @@ export interface MailMessageSummaryDto {
   isRead: boolean;
   category: MailCategory;
   suggestionId: string | null;
+  folder: string;
 }
 
 export interface MailMessageDto extends MailMessageSummaryDto {
   toText: string | null;
   bodyText: string;
+  /** HTML limpo no servidor; vazio ou ausente = mostrar só o texto. */
+  bodyHtml: string | null;
 }
 
 export interface MailSuggestionDto {
@@ -101,8 +104,22 @@ export interface ApproveSuggestionDto {
   groupId?: string;
 }
 
+export type MailFolderRole = 'inbox' | 'sent' | 'drafts' | 'junk' | 'trash' | 'archive' | 'all' | 'flagged' | 'important' | 'other';
+
+export interface MailFolderDto {
+  accountId: string;
+  folder: string;
+  role: MailFolderRole;
+  enabled: boolean;
+  total: number;
+  unread: number;
+  /** Nome decodificado, com o caminho inteiro (Finanças/Bancos antigos). */
+  label: string;
+}
+
 export interface MailMessageFilters {
   accountId: string | null;
+  folder: string | null;
   category: MailCategory | null;
   unreadOnly: boolean;
   q: string;

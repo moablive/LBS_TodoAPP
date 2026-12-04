@@ -41,7 +41,7 @@
                 class="w-full h-full object-cover"
               />
               <span v-else-if="activeWorkspace?.icon">{{ activeWorkspace.icon }}</span>
-              <img v-else src="/logo/icon-192.png" alt="Notas" class="w-full h-full object-cover" />
+              <img v-else :src="fotoPerfil || '/logo/icon-192.png'" alt="Notas" class="w-full h-full object-cover" />
             </span>
             <template v-if="!isSidebarMinimized">
               <span class="font-semibold tracking-tight text-[15px] truncate flex-1 text-left">
@@ -224,43 +224,11 @@
           </div>
           <span v-if="!isSidebarMinimized && notesStore.trash.length" class="text-[11px] text-[var(--muted)] bg-[var(--bg)] px-1.5 py-0.5 rounded-full">{{ notesStore.trash.length }}</span>
         </button>
-
-        <!-- Configurações -->
-        <button
-          @click="emit('open-settings')"
-          class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer transition-colors w-full hover:bg-[var(--bg-hover)] text-[var(--text)]"
-          :class="isSidebarMinimized ? 'justify-center' : 'px-3'"
-          title="Configurações"
-        >
-          <Cog6ToothIcon class="w-[18px] h-[18px] text-[var(--muted)]" />
-          <span v-if="!isSidebarMinimized" class="text-[13px] font-medium">Configurações</span>
-        </button>
-
-        <!-- Ações -->
-        <div class="flex items-center mt-1 pt-1 border-t border-black/20" :class="isSidebarMinimized ? 'flex-col justify-center gap-3' : 'justify-between px-1'">
-          <button class="text-[var(--muted)] hover:text-[var(--text)] transition-colors p-1" @click="toggleSidebar" title="Recolher">
-            <Bars3BottomLeftIcon class="w-5 h-5" />
-          </button>
-          <button class="text-[var(--muted)] hover:text-[#ff3b30] transition-colors p-1" @click="logout" title="Logout">
-            <ArrowRightOnRectangleIcon class="w-5 h-5" />
-          </button>
-        </div>
       </div>
     </aside>
 
     <!-- Main Content (Editor) -->
     <main class="flex-1 min-w-0 overflow-hidden flex flex-col bg-[var(--bg)]">
-      <!-- Hamburger (mobile) -->
-      <div class="md:hidden flex items-center p-4 border-b border-[var(--border-soft)]">
-        <button
-          @click="isSidebarOpen = true"
-          class="p-2 -ml-2 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text)]"
-        >
-          <Bars3Icon class="w-5 h-5" />
-        </button>
-        <h1 class="text-lg font-bold ml-2">Notas</h1>
-      </div>
-
       <div class="flex-1 flex overflow-hidden">
         <!-- Trash View -->
         <div v-if="viewMode === 'trash'" class="flex-1 min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg)]">
@@ -531,6 +499,7 @@
             <span class="w-6 h-6 rounded-md overflow-hidden bg-[var(--bg-hover)] flex items-center justify-center text-[13px] leading-none shrink-0">
               <img v-if="ws.icon && (ws.icon.startsWith('http') || ws.icon.startsWith('data:'))" :src="ws.icon" class="w-full h-full object-cover" />
               <span v-else-if="ws.icon">{{ ws.icon }}</span>
+              <img v-else-if="fotoPerfil" :src="fotoPerfil" alt="" class="w-full h-full object-cover" />
               <span v-else>🗂️</span>
             </span>
             <span class="text-[13px] font-medium text-[var(--text)] truncate flex-1">{{ ws.name }}</span>
@@ -657,21 +626,19 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
+import { pedidoMenuNotas } from '@/composables/useMenuNotas';
 import { useNotesStore } from '@/stores/notes';
 import type { NoteDto } from '@/types/notes';
-import { useAuthStore } from '@/stores/auth';
 import {
   DocumentTextIcon,
   PlusIcon,
   MagnifyingGlassIcon,
-  ArrowRightOnRectangleIcon,
   Bars3Icon,
   Bars3BottomLeftIcon,
   TrashIcon,
   PhotoIcon,
   FaceSmileIcon,
   StarIcon,
-  Cog6ToothIcon,
   ShareIcon,
   ArrowsUpDownIcon,
   ChevronUpDownIcon,
@@ -680,6 +647,7 @@ import {
 } from '@heroicons/vue/24/outline';
 import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
 import TiptapEditor from '@/components/notas/editor/TiptapEditor.vue';
+import { useFotoPerfil } from '@/composables/useFotoPerfil';
 import NoteTreeItem from '@/components/notas/NoteTreeItem.vue';
 import IconPicker from '@/components/notas/IconPicker.vue';
 import ContextMenu from '@/components/notas/ContextMenu.vue';
@@ -691,15 +659,19 @@ import '@/styles/dracula.css';
 import '@/styles/notas-editor.css';
 
 const notesStore = useNotesStore();
-const authStore = useAuthStore();
 const toast = useToast();
 
 const isSidebarOpen = ref(false);
+// Botão de menu da barra inferior: gaveta no mobile, recolher/expandir no desktop.
+watch(pedidoMenuNotas, () => {
+  if (window.matchMedia('(min-width: 768px)').matches) toggleSidebar();
+  else isSidebarOpen.value = !isSidebarOpen.value;
+});
 const isSidebarMinimized = ref(localStorage.getItem('notes_sidebar_minimized') === 'true');
 const isResizingSidebar = ref(false);
 const isHoveringCover = ref(false);
 const isRootDrop = ref(false);
-const emit = defineEmits<{ (e: 'open-settings'): void }>();
+const { fotoPerfil } = useFotoPerfil();
 
 const showCreateModal = ref(false);
 const createModalType = ref<'workspace' | 'note' | 'rename-workspace'>('note');
@@ -1160,10 +1132,6 @@ const confirmEmptyTrash = () => {
 const formatDate = (dateStr: string | null | undefined) => {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-};
-
-const logout = () => {
-  authStore.logout();
 };
 
 // Selecionar qualquer nota tira o usuário da view de lixeira e encerra um

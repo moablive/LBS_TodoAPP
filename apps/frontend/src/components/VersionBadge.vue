@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+// `embutido`: dentro da barra inferior do dashboard (junto da engrenagem e do Sair), sem posição fixa.
+const props = defineProps<{ embutido?: boolean }>();
+
 // Injetadas pelo docker-compose como build-arg, a partir do APP_VERSION do .env
 // (arquivo VERSION + scripts/bump-version.mjs).
 const version = import.meta.env.VITE_APP_VERSION || '0.0.0';
@@ -40,7 +43,7 @@ async function recarregar() {
 <template>
   <!-- O rodapé técnico do app, em toda tela: o botão que força a recarga e, ao lado, a versão que está rodando
        (o mesmo par do app da Sul Alimentos). -->
-  <div class="fixed bottom-2 right-2 z-[9999] flex select-none items-center gap-1.5">
+  <div :class="props.embutido ? 'flex select-none items-center gap-1.5' : 'fixed bottom-2 right-2 z-[9999] flex select-none items-center gap-1.5'">
     <button
       type="button"
       class="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-slate-900/70 text-slate-300 px-2 py-0.5 font-mono

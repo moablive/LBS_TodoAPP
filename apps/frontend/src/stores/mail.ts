@@ -6,6 +6,7 @@ import type {
   CreateMailAccountDto,
   MailAccountDto,
   MailCategory,
+  MailFolderDto,
   MailMessageDto,
   MailMessageFilters,
   MailMessageSummaryDto,
@@ -30,12 +31,13 @@ export function mailErrorText(e: unknown, fallback: string): string {
 export const useMailStore = defineStore('mail', {
   state: () => ({
     accounts: [] as MailAccountDto[],
+    folders: [] as MailFolderDto[],
     messages: [] as MailMessageSummaryDto[],
     suggestions: [] as MailSuggestionDto[],
     rules: [] as MailRuleDto[],
     settings: null as MailSettingsDto | null,
     activeMessage: null as MailMessageDto | null,
-    filters: { accountId: null, category: null, unreadOnly: false, q: '' } as MailMessageFilters,
+    filters: { accountId: null, folder: null, category: null, unreadOnly: false, q: '' } as MailMessageFilters,
     loadingMessages: false,
     loadingMore: false,
     hasMore: false,
@@ -51,6 +53,7 @@ export const useMailStore = defineStore('mail', {
       const p = new URLSearchParams();
       const f = this.filters;
       if (f.accountId) p.set('accountId', f.accountId);
+      if (f.accountId && f.folder) p.set('folder', f.folder);
       if (f.category) p.set('category', f.category);
       if (f.unreadOnly) p.set('unread', 'true');
       if (f.q.trim()) p.set('q', f.q.trim());
@@ -61,17 +64,39 @@ export const useMailStore = defineStore('mail', {
     async init() {
       this.loadError = '';
       try {
-        const [accounts, suggestions] = await Promise.all([
+        const [accounts, suggestions, folders] = await Promise.all([
           api.get<MailAccountDto[]>('/mail/accounts'),
           api.get<MailSuggestionDto[]>('/mail/suggestions?status=pending'),
+          api.get<MailFolderDto[]>('/mail/folders'),
         ]);
         this.accounts = accounts;
+        this.folders = folders;
         this.suggestions = suggestions;
         await this.fetchMessages();
         this.loaded = true;
       } catch (e) {
         this.loadError = mailErrorText(e, 'Não consegui carregar o e-mail. Tente de novo.');
       }
+    },
+    async fetchFolders() {
+      this.folders = await api.get<MailFolderDto[]>('/mail/folders');
+    },
+    /** Liga/desliga a sincronização de uma pasta (a Caixa de entrada não desliga). */
+    async setFolderEnabled(accountId: string, folder: string, enabled: boolean) {
+      await api.patch('/mail/folders', { accountId, folder, enabled });
+      const f = this.folders.find((x) => x.accountId === accountId && x.folder === folder);
+      if (f) f.enabled = enabled;
+      if (!enabled && this.filters.accountId === accountId && this.filters.folder === folder) {
+        this.filters.folder = null;
+        await this.fetchMessages();
+      }
+    },
+    /** null = todas as caixas; só a conta = todas as pastas dela; conta + pasta = aquela pasta. */
+    async selectFolder(accountId: string | null, folder: string | null) {
+      this.filters.accountId = accountId;
+      this.filters.folder = accountId ? folder : null;
+      this.activeMessage = null;
+      await this.fetchMessages();
     },
     async fetchMessages() {
       this.loadingMessages = true;
@@ -106,6 +131,23 @@ export const useMailStore = defineStore('mail', {
       const idx = this.messages.findIndex((m) => m.id === id);
       if (idx !== -1) this.messages[idx] = updated;
       if (this.activeMessage?.id === id) this.activeMessage = { ...this.activeMessage, ...updated };
+    },
+    /** Tira a mensagem da lista e da leitura depois que o servidor a apagou/moveu. */
+    soltarMensagem(id: string) {
+      this.messages = this.messages.filter((m) => m.id !== id);
+      if (this.activeMessage?.id === id) this.activeMessage = null;
+    },
+    /** Apaga: vai para a lixeira da conta; o que já está na lixeira some de vez. */
+    async deleteMessage(id: string): Promise<{ permanent: boolean }> {
+      const r = await api.delete<{ ok: boolean; permanent: boolean }>(`/mail/messages/${id}`);
+      this.soltarMensagem(id);
+      void this.fetchFolders();
+      return { permanent: r.permanent };
+    },
+    async moveMessage(id: string, folder: string) {
+      await api.post(`/mail/messages/${id}/move`, { folder });
+      this.soltarMensagem(id);
+      void this.fetchFolders();
     },
     async fetchSuggestions() {
       this.loadingSuggestions = true;
@@ -145,11 +187,14 @@ export const useMailStore = defineStore('mail', {
       await api.delete(`/mail/accounts/${id}`);
       this.accounts = this.accounts.filter((a) => a.id !== id);
       this.messages = this.messages.filter((m) => m.accountId !== id);
-      if (this.filters.accountId === id) this.filters.accountId = null;
+      this.folders = this.folders.filter((f) => f.accountId !== id);
+      if (this.filters.accountId === id) { this.filters.accountId = null; this.filters.folder = null; }
       await this.fetchSuggestions();
     },
     async syncAccount(id: string) {
       await api.post(`/mail/accounts/${id}/sync`);
+      // As pastas novas só aparecem depois da sincronização; relê um pouco depois.
+      window.setTimeout(() => { this.fetchFolders().catch(() => {}); }, 8000);
     },
     // ── Regras e ajustes ───────────────────────────────────────────────
     async fetchRules() {

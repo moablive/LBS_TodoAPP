@@ -24,6 +24,18 @@ pub struct PropostaMail {
     pub account_label: String,
 }
 
+/// E-mail não lido na caixa de entrada, para o `/novos`.
+#[derive(Debug, Clone)]
+pub struct EmailNovo {
+    pub from_name: Option<String>,
+    pub from_email: String,
+    pub subject: String,
+    pub account_label: String,
+    pub category: String,
+    /// Carimbo UTC sem fuso, como a coluna guarda.
+    pub received_at: NaiveDateTime,
+}
+
 /// Quem tem proposta ainda não avisada, com as preferências de resumo
 /// (padrões da migração quando o usuário nunca abriu as configurações).
 #[derive(Debug, Clone)]
@@ -133,5 +145,44 @@ impl Db {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    /// Não lidos das caixas de entrada (pasta com papel `inbox`), os mais novos primeiro.
+    pub async fn emails_novos(&self, user_id: &str, limite: i64) -> Result<Vec<EmailNovo>> {
+        let rows = sqlx::query(
+            "SELECT m.from_name, m.from_email, m.subject, m.category, m.received_at, a.label AS account_label \
+               FROM mail_messages m \
+               JOIN mail_accounts a ON a.id = m.account_id \
+               JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
+              WHERE m.user_id = $1 AND NOT m.is_read \
+              ORDER BY m.received_at DESC LIMIT $2",
+        )
+        .bind(user_id)
+        .bind(limite)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(EmailNovo {
+                    from_name: r.try_get("from_name")?,
+                    from_email: r.try_get("from_email")?,
+                    subject: r.try_get("subject")?,
+                    account_label: r.try_get("account_label")?,
+                    category: r.try_get("category")?,
+                    received_at: r.try_get("received_at")?,
+                })
+            })
+            .collect()
+    }
+
+    pub async fn total_de_emails_novos(&self, user_id: &str) -> Result<i64> {
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM mail_messages m \
+               JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
+              WHERE m.user_id = $1 AND NOT m.is_read",
+        )
+        .bind(user_id)
+        .fetch_one(&self.pool)
+        .await?)
     }
 }

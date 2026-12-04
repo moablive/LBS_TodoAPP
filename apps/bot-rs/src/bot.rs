@@ -165,6 +165,7 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
         ("📝 Minhas Notas", _) | (_, "/notas") => notas::listar(app, chat, tg).await,
         ("🗂️ Meus Workspaces", _) | (_, "/workspaces") => notas::workspaces(app, chat, tg).await,
         ("📧 Propostas de E-mail", _) | (_, "/emails") => mail::listar(app, chat, tg).await,
+        ("📬 Novos E-mails", _) | (_, "/novos") => mail::novos(app, chat, tg).await,
         (_, "/nota") => notas::criar(app, chat, tg, &texto).await,
         (_, "/buscar") => notas::buscar(app, chat, tg, &texto).await,
         (_, "/add") => handlers::adicionar(app, chat, tg, &texto).await,

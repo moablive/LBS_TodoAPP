@@ -44,6 +44,7 @@ pub struct MailMessageSummary {
     pub is_read: bool,
     pub category: String,
     pub suggestion_id: Option<String>,
+    pub folder: String,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -54,6 +55,8 @@ pub struct MailMessage {
     pub summary: MailMessageSummary,
     pub to_text: Option<String>,
     pub body_text: String,
+    /// HTML limpo para exibir como no original; vazio/ausente = mostrar só o texto.
+    pub body_html: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -160,7 +163,11 @@ pub struct MailSettings {
 
 impl Default for MailSettings {
     fn default() -> Self {
-        Self { llm_enabled: true, digest_enabled: true, digest_time: "08:30".into() }
+        Self {
+            llm_enabled: true,
+            digest_enabled: true,
+            digest_time: "08:30".into(),
+        }
     }
 }
 
@@ -214,4 +221,26 @@ pub struct UpdateSettings {
 #[derive(Debug, Deserialize)]
 pub struct TriageBody {
     pub category: String,
+}
+
+#[derive(Debug, Clone, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct MailFolder {
+    pub account_id: String,
+    pub folder: String,
+    pub role: String,
+    pub enabled: bool,
+    pub total: i64,
+    pub unread: i64,
+    /// Nome decodificado (UTF-7 do IMAP), com o caminho inteiro; é o que a tela mostra.
+    #[sqlx(skip)]
+    pub label: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateFolder {
+    pub account_id: String,
+    pub folder: String,
+    pub enabled: bool,
 }
