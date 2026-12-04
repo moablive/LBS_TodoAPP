@@ -9,7 +9,7 @@ use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
-use crate::{api, handlers, mail, notas};
+use crate::{api, handlers, mail, money, notas};
 
 /// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
 pub async fn handle_update(app: Arc<App>, update: Update) {
@@ -135,6 +135,11 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
         return Ok(());
     }
 
+    // Financeiro (porte do bot do MoneyAPP): cenas, botões do "💰 Dinheiro", comandos e áudio armado.
+    if money::router::mensagem(app, &msg).await? {
+        return Ok(());
+    }
+
     // Wizard ativo consome o update. Comando (`/…`) abandona o fluxo e segue.
     if let Some(w) = app.wizard(chat.0) {
         if texto.starts_with('/') {
@@ -191,23 +196,30 @@ async fn start(app: &App, chat: ChatId, tg: i64) -> Result<()> {
 }
 
 async fn on_callback(app: &Arc<App>, q: CallbackQuery) -> Result<()> {
-    // Tira o "relógio" do botão, haja o que houver.
-    let _ = app.bot.answer_callback_query(q.id.clone()).await;
-
     let tg = q.from.id.0 as i64;
-    let Some(msg) = q.message.as_ref() else { return Ok(()) };
-    let chat = msg.chat().id;
-    if !msg.chat().is_private() {
+    let Some(msg) = q.message.as_ref() else {
+        let _ = app.bot.answer_callback_query(q.id.clone()).await;
         return Ok(());
-    }
-    if !autenticar(app, chat, tg).await? {
+    };
+    let chat = msg.chat().id;
+    if !msg.chat().is_private() || !autenticar(app, chat, tg).await? {
+        let _ = app.bot.answer_callback_query(q.id.clone()).await;
         return Ok(());
     }
 
-    // Botões do resumo de e-mail valem fora de qualquer wizard.
+    // Botões do resumo de e-mail valem fora de qualquer wizard ou cena.
     if let Some((acao, id)) = q.data.as_deref().and_then(mail::ler_callback) {
+        let _ = app.bot.answer_callback_query(q.id.clone()).await;
         return mail::clique(app, chat, msg.id(), tg, acao, id).await;
     }
+
+    // Financeiro: responde o clique sozinho (alguns avisos saem como toast).
+    if money::router::callback(app, &q).await? {
+        return Ok(());
+    }
+
+    // Tira o "relógio" do botão, haja o que houver.
+    let _ = app.bot.answer_callback_query(q.id.clone()).await;
 
     let (Some(w), Some(data)) = (app.wizard(chat.0), q.data) else {
         return Ok(());

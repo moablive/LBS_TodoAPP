@@ -15,6 +15,7 @@ use teloxide::types::{
 use crate::chunk::partes_para_envio;
 use crate::config::Config;
 use crate::db::Db;
+use crate::money::Money;
 use crate::push::Pusher;
 use crate::wizard::Wizard;
 
@@ -31,6 +32,8 @@ pub struct App {
     pub db: Db,
     pub http: reqwest::Client,
     pub pusher: Pusher,
+    /// Financeiro (porte do bot do MoneyAPP): cliente do back-end, cenas e cache.
+    pub money: Money,
     /// telegram_id → instante em que a entrada deixa de valer.
     linked: Mutex<HashMap<String, Instant>>,
     wizards: Mutex<HashMap<i64, Wizard>>,
@@ -44,12 +47,14 @@ fn travar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl App {
     pub fn new(cfg: Config, bot: Bot, db: Db, http: reqwest::Client, pusher: Pusher) -> Self {
+        let money = Money::new(&cfg, http.clone());
         Self {
             cfg,
             bot,
             db,
             http,
             pusher,
+            money,
             linked: Mutex::new(HashMap::new()),
             wizards: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
@@ -122,6 +127,7 @@ impl App {
             linha("🎤 Reunião por Áudio", None),
             linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")),
             linha("📧 Propostas de E-mail", Some("📬 Novos E-mails")),
+            linha(crate::money::ui::BTN_DINHEIRO, None),
         ];
         if self.no_moabinhoia() {
             linhas.push(linha(BOTAO_CASA, None));

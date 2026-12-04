@@ -17,6 +17,7 @@ mod fmt;
 mod gateway;
 mod handlers;
 mod mail;
+mod money;
 mod notas;
 mod notify;
 mod push;
@@ -101,7 +102,14 @@ async fn main() -> Result<()> {
     );
     let app = Arc::new(App::new(cfg, bot, db, http, pusher));
 
+    // `--notificar-agora`: uma rodada dos avisos de vencimento do financeiro e sai (operação e testes).
+    if std::env::args().any(|a| a == "--notificar-agora") {
+        money::cron::rodar(&app).await;
+        return Ok(());
+    }
+
     tokio::spawn(notify::executar(app.clone()));
+    money::cron::iniciar(app.clone());
     tracing::info!("🤖 TODO Bot (Rust) rodando...");
 
     let servico = async {

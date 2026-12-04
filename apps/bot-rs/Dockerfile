@@ -10,7 +10,8 @@ COPY src ./src
 RUN touch src/main.rs && cargo build --release --locked
 
 FROM debian:stable-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+# fonts-dejavu-core: o gráfico dos relatórios (resvg) desenha o texto com a DejaVu Sans do sistema.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home bot
 WORKDIR /app
