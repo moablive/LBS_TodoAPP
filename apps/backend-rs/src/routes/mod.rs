@@ -47,7 +47,11 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
     let bot = bot::router()
         .merge(telegram::bot_router())
         .merge(mail::bot_router())
+        .nest("/money", crate::money::routes::bot_router())
         .layer(from_fn_with_state(state.clone(), require_bot_key));
 
-    Router::new().nest("/feed", feed::router()).nest("/bot", bot).merge(authed)
+    // Financeiro (ex-MoneyAPP): autenticado pela guarda do próprio módulo, mais as rotas públicas.
+    let money = crate::money::routes::user_router(state).merge(crate::money::routes::public_router());
+
+    Router::new().nest("/feed", feed::router()).nest("/bot", bot).nest("/money", money).merge(authed)
 }
