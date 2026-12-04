@@ -685,7 +685,7 @@ const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'kanban', label: 'Kanban (Ctrl+⇧3)', icon: ViewColumnsIcon },
   { id: 'notes', label: 'Notas (Ctrl+⇧4)', icon: DocumentTextIcon },
   { id: 'mail', label: 'E-mail (Ctrl+⇧5)', icon: EnvelopeIcon },
-  { id: 'money', label: 'Dinheiro (Ctrl+⇧6)', icon: CurrencyDollarIcon },
+  { id: 'money', label: 'Dinheiro (Ctrl+⇧6 ou ⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
 
 const isTaskDetailsPanelOpen = ref(false);
@@ -1003,6 +1003,13 @@ function onViewShortcut(e: KeyboardEvent) {
       editingTaskForDetails.value = null;
       isTaskDetailsPanelOpen.value = true;
     }
+    return;
+  }
+
+  // ⌥+⇧+6 (Opt+Shift+6) também abre a aba Dinheiro; e.code evita o caractere que o Option gera no Mac.
+  if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'Digit6') {
+    e.preventDefault();
+    viewMode.value = 'money';
     return;
   }
 
