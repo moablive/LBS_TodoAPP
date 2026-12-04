@@ -680,12 +680,12 @@ const editingTaskId = ref<string | null>(null);
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>('calendar');
 const viewModes: { id: ViewMode; label: string; icon: any }[] = [
-  { id: 'list', label: 'Lista (Ctrl+⇧1)', icon: QueueListIcon },
-  { id: 'calendar', label: 'Calendário (Ctrl+⇧2)', icon: CalendarDaysIcon },
-  { id: 'kanban', label: 'Kanban (Ctrl+⇧3)', icon: ViewColumnsIcon },
-  { id: 'notes', label: 'Notas (Ctrl+⇧4)', icon: DocumentTextIcon },
-  { id: 'mail', label: 'E-mail (Ctrl+⇧5)', icon: EnvelopeIcon },
-  { id: 'money', label: 'Dinheiro (Ctrl+⇧6 ou ⌥+⇧6)', icon: CurrencyDollarIcon },
+  { id: 'list', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
+  { id: 'calendar', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
+  { id: 'kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
+  { id: 'notes', label: 'Notas (⌥+⇧4)', icon: DocumentTextIcon },
+  { id: 'mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
+  { id: 'money', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
 
 const isTaskDetailsPanelOpen = ref(false);
@@ -993,7 +993,7 @@ function onTaskDragEnd() {
 }
 
 // Atalhos de visualização: 
-// Ctrl+Shift+1 Lista, Ctrl+Shift+2 Calendário, Ctrl+Shift+3 Kanban, Ctrl+Shift+4 Notas, Ctrl+Shift+5 E-mail (Mac e Windows)
+// ⌥+⇧+1 Lista, 2 Calendário, 3 Kanban, 4 Notas, 5 E-mail, 6 Dinheiro (e Ctrl+⇧+número, como antes)
 function onViewShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
     // Na visão Notas o ⌘N é de lá (nova página).
@@ -1006,19 +1006,16 @@ function onViewShortcut(e: KeyboardEvent) {
     return;
   }
 
-  // ⌥+⇧+6 (Opt+Shift+6) também abre a aba Dinheiro; e.code evita o caractere que o Option gera no Mac.
-  if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'Digit6') {
-    e.preventDefault();
-    viewMode.value = 'money';
-    return;
-  }
-
-  if (!(e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey)) return;
+  // ⌥+⇧+número (Opt+Shift no Mac, Alt+Shift no Windows) é o atalho principal; Ctrl+⇧+número segue valendo.
+  // Usa e.code porque o Option gera outro caractere no Mac (e.key não serve).
+  const mod = e.shiftKey && !e.metaKey && ((e.altKey && !e.ctrlKey) || (e.ctrlKey && !e.altKey));
+  if (!mod) return;
 
   const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail', Digit6: 'money' };
   const mode = map[e.code];
   if (!mode) return;
   e.preventDefault();
+  e.stopPropagation();
   viewMode.value = mode;
 }
 
@@ -1033,7 +1030,7 @@ let pollId: number | undefined;
 
 onMounted(() => {
   tasksStore.fetchAll();
-  window.addEventListener('keydown', onViewShortcut);
+  window.addEventListener('keydown', onViewShortcut, true);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', onSwMessage);
   }
@@ -1044,7 +1041,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onViewShortcut);
+  window.removeEventListener('keydown', onViewShortcut, true);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.removeEventListener('message', onSwMessage);
   }
