@@ -23,6 +23,15 @@ const router = createRouter({
       meta: { public: true, semSessao: true },
     },
     {
+      // Link compartilhado do financeiro (ex-MoneyAPP): quem abre não tem conta. Fala com
+      // `/api/money/public/shares/{token}/...` (token do link + senha). `semSessao` para quem
+      // está logado também ver o link sem ser mandado para o painel.
+      path: '/share/:token',
+      name: 'money-share',
+      component: () => import('./components/money/MoneySharedView.vue'),
+      meta: { public: true, semSessao: true },
+    },
+    {
       path: '/',
       name: 'dashboard',
       component: () => import('./views/DashboardView.vue'),

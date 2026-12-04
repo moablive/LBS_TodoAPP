@@ -306,9 +306,9 @@
 
 
 
-      <!-- Dinheiro: o MoneyAPP embutido (fase 1 da fusão; backend e bot ainda são os dele). O login é do próprio MoneyAPP. -->
+      <!-- Dinheiro (ex-MoneyAPP, fundido ao TodoAPP): mesma sessão, backend em /api/money (carregada sob demanda) -->
       <div v-else-if="viewMode === 'money'" class="flex-1 min-h-0 min-w-0 flex">
-        <iframe src="https://money.astralwavelabel.com/" title="MoneyAPP" class="flex-1 w-full border-0 bg-[var(--bg)]" allow="clipboard-write; camera; microphone"></iframe>
+        <MoneyView />
       </div>
 
       <!-- List view (clique em área vazia foca o campo de novo item) -->
@@ -667,6 +667,8 @@ import KanbanView from '@/components/KanbanView.vue';
 const NotasView = defineAsyncComponent(() => import('@/components/notas/NotasView.vue'));
 // Visão E-mail: também sob demanda, só baixa quando alguém abre a aba.
 const EmailView = defineAsyncComponent(() => import('@/components/email/EmailView.vue'));
+// Visão Dinheiro (ex-MoneyAPP): lazy, para o financeiro (telas, modais, Chart.js) só baixar quando alguém abre a aba.
+const MoneyView = defineAsyncComponent(() => import('@/components/money/MoneyView.vue'));
 import TaskDetailsPanel from '@/components/TaskDetailsPanel.vue';
 
 import SettingsModal from '@/components/SettingsModal.vue';
@@ -996,8 +998,8 @@ function onTaskDragEnd() {
 // ⌥+⇧+1 Lista, 2 Calendário, 3 Kanban, 4 Notas, 5 E-mail, 6 Dinheiro (e Ctrl+⇧+número, como antes)
 function onViewShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
-    // Na visão Notas o ⌘N é de lá (nova página).
-    if (viewMode.value === 'notes') return;
+    // Na visão Notas o ⌘N é de lá (nova página); na Dinheiro não há nova tarefa.
+    if (viewMode.value === 'notes' || viewMode.value === 'money') return;
     e.preventDefault();
     if (!isTaskDetailsPanelOpen.value) {
       editingTaskForDetails.value = null;
