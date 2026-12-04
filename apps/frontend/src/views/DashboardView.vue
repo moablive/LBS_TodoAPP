@@ -4,14 +4,14 @@
 
     <!-- Backdrop da gaveta (mobile) -->
     <div
-      v-if="isSidebarOpen && viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
+      v-if="isSidebarOpen && viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
       class="fixed inset-0 bg-black/60 z-40 md:hidden"
       @click="isSidebarOpen = false"
     ></div>
 
     <!-- Sidebar (oculta no calendário; no mobile vira gaveta deslizante) -->
     <aside
-      v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
+      v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
       class="bg-[var(--bg-side)] flex flex-col border-r border-black/30 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[290px] max-md:shadow-2xl max-md:transition-transform max-md:duration-200 transition-[width] duration-300"
       :class="[
         isSidebarOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
@@ -235,11 +235,11 @@
          de esticar o flex além da viewport — o scroll fica interno) -->
     <main
       class="flex-1 min-w-0 overflow-hidden flex flex-col bg-[var(--bg)] relative"
-      :class="viewMode === 'notes' || viewMode === 'mail' ? '' : 'p-4 sm:p-6 lg:p-10'"
+      :class="viewMode === 'notes' || viewMode === 'mail' || viewMode === 'money' ? '' : 'p-4 sm:p-6 lg:p-10'"
     >
       <!-- Hamburger (mobile) -->
       <button
-        v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'"
+        v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
         @click="isSidebarOpen = true"
         class="md:hidden absolute top-4 left-4 z-30 p-2 rounded-lg bg-[var(--bg-hover)] text-[var(--text)]"
         title="Listas"
@@ -261,7 +261,7 @@
             <component :is="mode.icon" class="w-4 h-4" />
           </button>
         </div>
-        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
+        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
           <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
           <input
             v-model="tasksStore.searchQuery"
@@ -305,6 +305,11 @@
       </div>
 
 
+
+      <!-- Dinheiro: o MoneyAPP embutido (fase 1 da fusão; backend e bot ainda são os dele). O login é do próprio MoneyAPP. -->
+      <div v-else-if="viewMode === 'money'" class="flex-1 min-h-0 min-w-0 flex">
+        <iframe src="https://money.astralwavelabel.com/" title="MoneyAPP" class="flex-1 w-full border-0 bg-[var(--bg)]" allow="clipboard-write; camera; microphone"></iframe>
+      </div>
 
       <!-- List view (clique em área vazia foca o campo de novo item) -->
       <div v-else class="flex-1 overflow-y-auto custom-scrollbar pr-2 -mx-2 px-2" @click.self="focusNewTaskInput">
@@ -653,6 +658,7 @@ import {
   SwatchIcon,
   DocumentTextIcon,
   EnvelopeIcon,
+  CurrencyDollarIcon,
   PhotoIcon,
 } from '@heroicons/vue/24/outline';
 import CalendarView from '@/components/CalendarView.vue';
@@ -671,7 +677,7 @@ import { setAppBadge } from '@/composables/useAppBadge';
 const tasksStore = useTasksStore();
 const editingTaskId = ref<string | null>(null);
 
-type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail';
+type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>('calendar');
 const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'list', label: 'Lista (Ctrl+⇧1)', icon: QueueListIcon },
@@ -679,6 +685,7 @@ const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'kanban', label: 'Kanban (Ctrl+⇧3)', icon: ViewColumnsIcon },
   { id: 'notes', label: 'Notas (Ctrl+⇧4)', icon: DocumentTextIcon },
   { id: 'mail', label: 'E-mail (Ctrl+⇧5)', icon: EnvelopeIcon },
+  { id: 'money', label: 'Dinheiro (Ctrl+⇧6)', icon: CurrencyDollarIcon },
 ];
 
 const isTaskDetailsPanelOpen = ref(false);
@@ -1001,7 +1008,7 @@ function onViewShortcut(e: KeyboardEvent) {
 
   if (!(e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey)) return;
 
-  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail' };
+  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail', Digit6: 'money' };
   const mode = map[e.code];
   if (!mode) return;
   e.preventDefault();
