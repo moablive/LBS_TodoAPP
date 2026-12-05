@@ -57,7 +57,7 @@ fn tem_api_key(h: &HeaderMap) -> bool {
 /// todo o resto (Bearer do LoginHUB ou bot legado) cai na guarda do TodoAPP.
 pub async fn guarda(
     State(st): State<AppState>,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
     let h = req.headers();
@@ -68,9 +68,19 @@ pub async fn guarda(
             .bot_service_key
             .as_deref()
             .is_some_and(|b| secure_eq(chave, b));
-        if !(eh_bot && st.config.allow_legacy_bot_delegation) {
+        if eh_bot {
+            // O bot do Telegram age pelo usuário (`x-user-id`) só nas rotas do financeiro: aqui a
+            // delegação não depende de `ALLOW_LEGACY_BOT_DELEGATION`, que continua valendo no resto da API.
+            if crate::auth::came_from_public_edge(h) && !st.config.trust_edge_service_key {
+                return Err(ApiError::unauthorized());
+            }
+            let id = x_user_id(h).ok_or_else(ApiError::unauthorized)?;
+            req.extensions_mut().insert(crate::auth::AuthUser {
+                login_hub_id: i64::from(id),
+            });
             return Ok(next.run(req).await);
         }
+        return Ok(next.run(req).await);
     }
     crate::auth::require_auth(State(st), req, next).await
 }
