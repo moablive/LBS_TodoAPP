@@ -249,6 +249,15 @@
 
       <!-- Search fake bar + view switcher -->
       <div class="absolute top-4 right-4 flex items-center gap-2 sm:gap-4 z-30">
+        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
+          <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
+          <input
+            v-model="tasksStore.searchQuery"
+            type="text"
+            placeholder="Search"
+            class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
+          />
+        </div>
         <div class="flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
           <button
             v-for="mode in viewModes"
@@ -260,15 +269,6 @@
           >
             <component :is="mode.icon" class="w-4 h-4" />
           </button>
-        </div>
-        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
-          <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
-          <input
-            v-model="tasksStore.searchQuery"
-            type="text"
-            placeholder="Search"
-            class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
-          />
         </div>
       </div>
 
