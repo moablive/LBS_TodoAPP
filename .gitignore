@@ -34,3 +34,7 @@ MONEYAPP/
 # cada varredura, escondendo achado de verdade no meio do ruido.
 .pnpm-store/
 
+
+# Segredos compartilhados do projeto (DB_DSN e chaves)
+shared.env
+shared.env.*

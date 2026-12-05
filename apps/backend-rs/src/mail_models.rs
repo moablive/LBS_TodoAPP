@@ -1,4 +1,4 @@
-//! Linhas e DTOs do módulo de e-mail, serializados em camelCase (contrato em LBS_TodoAPP/README.md).
+//! Linhas e DTOs do módulo de e-mail, serializados em camelCase (contrato em NaoTeEsquece/README.md).
 //! Nenhum tipo aqui carrega a senha da caixa: ela só existe cifrada na coluna `secret_enc`.
 
 use chrono::NaiveDateTime;

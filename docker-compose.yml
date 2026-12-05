@@ -21,12 +21,12 @@ services:
       awl.camada: back
       awl.tecnologia: rust
     env_file:
-    - ../shared.env
+    - shared.env
     - .env
     environment:
       PORT: 3000
-      # DATABASE_URL montado a partir do DB_DSN (../shared.env) + DB_NAME (.env).
-      DATABASE_URL: "${DB_DSN:?defina DB_DSN em ../shared.env}/${DB_NAME:?defina DB_NAME no .env do app}"
+      # DATABASE_URL montado a partir do DB_DSN (shared.env) + DB_NAME (.env).
+      DATABASE_URL: "${DB_DSN:?defina DB_DSN em shared.env}/${DB_NAME:?defina DB_NAME no .env do app}"
       # Versão do build (gerada por scripts/bump-version.mjs). Sai no /health
       # e é o que o front compara para descobrir que houve deploy.
       APP_VERSION: ${APP_VERSION:-0.0.0}
@@ -82,10 +82,10 @@ services:
       awl.camada: back
       awl.tecnologia: rust
     env_file:
-      - ../shared.env
+      - shared.env
       - .env
     environment:
-      DATABASE_URL: "${DB_DSN:?defina DB_DSN em ../shared.env}/${DB_NAME:?defina DB_NAME no .env do app}"
+      DATABASE_URL: "${DB_DSN:?defina DB_DSN em shared.env}/${DB_NAME:?defina DB_NAME no .env do app}"
     networks:
       awl_network:
         aliases:

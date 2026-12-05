@@ -1,6 +1,6 @@
 # Sobreposicao de DESENVOLVIMENTO — nada aqui vai para producao.
 #
-#   docker compose --env-file ../shared.env --env-file .env \
+#   docker compose --env-file shared.env --env-file .env \
 #     -f docker-compose.yml -f docker-compose.dev.yml up
 #
 # ou, mais curto, na raiz do app:  pnpm docker:dev
