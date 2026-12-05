@@ -894,7 +894,7 @@ impl FromRequestParts<AppState> for LeitorRecibo {
     }
 }
 
-async fn enviar_recibo(
+pub(crate) async fn enviar_recibo(
     st: &AppState,
     loginhub_id: i32,
     id: &str,

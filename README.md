@@ -108,7 +108,7 @@ O horário vai para o banco **convertido em UTC** (`paredeParaInstante` + `carim
 
 Fala → **Whisper `large-v3-turbo`** (Groq) → **OmniRoute** → compromisso. Desde 07/10/2026 o texto sai do OmniRoute (API compatível com OpenAI, `/chat/completions`, modelo escolhido pelo roteador — `auto/best-fast` por padrão), não mais do Ollama local; `OMNIROUTE_URL` e `OMNIROUTE_API_KEY` vêm do `../shared.env`. O arquivo `vendor/ai/ollama.ts` mantém o nome por herança, e tira a cerca ` ```json ` que o OmniRoute às vezes põe em volta do JSON. A IA **não calcula data**: ela só classifica o que ouviu (`hoje`, `amanha`, `dia_da_semana` + `semanaQueVem`, `hora`, `horaFim`) e quem faz a conta do calendário é o `resolverQuando` em `apps/bot-rs/src/tempo.rs`. Pedindo a data pronta, o `qwen2.5vl:7b` (o modelo da época do Ollama) devolvia para "sexta-feira" um 15/09 e um 22/09 em rodadas diferentes — **as duas, terças**. Classificar ele acerta; contar, não. O resolvedor também tolera o que o modelo inventa (rótulo fora da lista, data em `DD/MM/YYYY`).
 
-### 🔗 Integração MoneyAPP
+### 🔗 Financeiro no calendário (ex-MoneyAPP)
 Lançamentos financeiros do **MoneyAPP** aparecem no calendário com o **logo do Money** (toggle "MoneyAPP"): clique abre a modal **Detalhes da Transação** (valor, categoria, status e **comprovante** — imagem/PDF via proxy), vários lançamentos no mesmo dia viram um chip **"N lançamentos"** com modal de lista e total do dia. As tarefas do TodoAPP aparecem no dashboard do Money. Ver a seção [Integração com MoneyAPP](#-integração-com-moneyapp).
 
 ### 🔗 Integração Astral Wave
@@ -402,31 +402,24 @@ só na barrinha lateral — é o único lugar onde ela aparece.
 
 ---
 
-## 🔗 Integração com MoneyAPP
+## 💰 Financeiro (ex-MoneyAPP, fundido ao TodoAPP em 04/12/2026)
 
-> Documentação completa (fluxos, contratos, troubleshooting): `documentacao/integracao-todoapp-moneyapp.md` no repo de docs do servidor.
+O MoneyAPP deixou de ser um app separado: ele é a aba **Dinheiro** (atalho ⌥+⇧+6; todos os atalhos de aba são ⌥+⇧+número) do próprio TodoAPP. O MoneyAPP antigo (domínio `money.`) foi desligado.
 
-A integração é **bidirecional em leitura** e toda **interna** à rede Docker `awl_network` (backend → backend, nada exposto no Cloudflare):
+| Parte | Onde |
+| ----- | ---- |
+| Back-end | `apps/backend-rs/src/money/**`, rotas em `/api/money/*` (e `/api/bot/money/*` para o bot); migração `0010_money.sql` cria as tabelas `money_*` no banco `todoapp` |
+| Front-end | `apps/frontend/src/components/money/**` (lazy, só baixa ao abrir a aba), stores/lib/composables em `*/money/`; link público `/share/:token` (`MoneySharedView.vue`) |
+| Bot do Telegram | `apps/bot-rs/src/money/**`: `/dinheiro`, `/registrar`, voz, relatórios e gráficos dentro do bot do TodoAPP |
+| Dados | Copiados do banco `moneyapp` em 04/12/2026 por `apps/backend-rs/scripts/money-migrar-dados.sh` (ensaio por padrão, `--aplicar` grava; conferência de contagem e saldo). Dono pelo LoginHUB do TodoAPP (app 4), casado por e-mail |
+| Calendário | A camada "MoneyAPP" do calendário e o comprovante (`/api/integrations/moneyapp/{status,calendar,receipt/:id,foto}`) leem direto as tabelas `money_*`, sem chamada a outro serviço |
+| Consumidores de serviço | Conselho Financeiro (MCP `moneyapp_mcp.py`, `/api/money/agente/*`) e OmegaShell (foto de perfil, `/api/money/perfil/foto`) usam `x-api-key` + `x-user-id` (id do TodoAPP); chaves `MONEYAPP_CONSELHO_KEY` e `MONEYAPP_OMEGASHELL_KEY` no `.env` |
 
-| Direção | Fluxo |
-| ------- | ----- |
-| **Money → Todo** (calendário) | `CalendarView` → `GET /api/integrations/moneyapp/calendar?start&end` → backend resolve o vínculo em `user_integrations` (`app_id 3`) → `GET http://moneyapp_backend:3000/api/calendar` com `x-api-key: BOT_SERVICE_KEY` + `x-user-id: <loginhub_id do usuário NO Money>` |
-| **Money → Todo** (comprovante) | Botão "Ver Comprovante" na modal de detalhes → `GET /api/integrations/moneyapp/receipt/:id` (`tx-*`/`loan-*`) → proxy para `GET /api/transactions/:uuid/receipt` ou `/api/loans/:uuid/receipt` do Money → streama a imagem/PDF |
-| **Todo → Money** (dashboard) | O backend do MoneyAPP chama `GET /api/bot/tasks?telegramId&start&end` (protegido por `x-api-key`) e exibe as tarefas em "Próximos Lançamentos" |
+**Variáveis do financeiro**: `MONEYAPP_CONSELHO_KEY`, `MONEYAPP_OMEGASHELL_KEY`, `MONEYAPP_CONSUMERS`, `ENFORCE_CONSUMER_CONSENT`, `OLLAMA_MODEL`, `OLLAMA_TEXT_MODEL`; bot: `ALLOW_LEGACY_BOT_DELEGATION=true`, mesma `BOT_SERVICE_KEY`, `GROQ_API_KEY` para voz.
 
-**Pontos-chave:**
+**Ícone do PWA**: o TodoAPP usa os ícones do antigo MoneyAPP (`public/logo/icon-*.png`, `apple-touch-icon-180.png`).
 
-- ⚠️ O `loginhub_id` é **por app** (TodoAPP = app 4, MoneyAPP = app 3): o mesmo e-mail tem IDs diferentes em cada app. A chave de junção entre os apps é o **`telegramId`**, mapeado na tabela `user_integrations (telegram_id, app_id, app_user_id)`.
-- O vínculo em `user_integrations` é **manual** (SQL) por enquanto — não há UI/endpoint de escrita.
-- `BOT_SERVICE_KEY` deve ser **idêntico** nos `.env` do TodoAPP e do MoneyAPP.
-- Contrato do `/api/calendar` do Money: itens `{ id, title, date, amount, type, status, category, color, hasReceipt }` (atenção: `title`/`color`, não `description`/`categoryColor`; `id` prefixado `tx-`/`loan-`). Desde 07/09/2026 `color` é a **cor da categoria escolhida pela pessoa**, e não mais vermelho/verde derivado do tipo — ver [Cores do calendário](#-cores-do-calendário--cada-categoria-com-a-sua). Lançamento sem categoria ainda cai no vermelho/verde.
-- Toggle do usuário: `user_prefs.show_moneyapp_events` (via `PATCH /api/prefs`), botão "MoneyAPP" no header do calendário. Falha do Money não quebra o calendário — retorna lista vazia.
-- **UI no calendário**: eventos do Money exibem o logo (`/moneyapp-logo.png`); clique abre a modal "Detalhes da Transação" (valor, data, categoria, status, comprovante). Vários lançamentos no mesmo dia são agrupados num chip **"N lançamentos"** que abre a lista do dia com total. Sábado/domingo têm fundo vermelho fraco (dias não úteis).
-
----
-
-
----
+**Fora do escopo**: login/2FA/biometria próprios do MoneyAPP (vale o login do LoginHUB) e a página de venda por assinatura `/assine`.
 
 ## 🔗 Integração com Astral Wave
 

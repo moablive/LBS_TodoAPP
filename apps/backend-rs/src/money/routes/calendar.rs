@@ -105,7 +105,18 @@ async fn listar(
             "Missing start or end query parameters",
         ));
     };
-    let (inicio, fim) = (data_ou_500(&start)?, data_ou_500(&end)?);
+    Ok(Json(itens_periodo(&st, user.loginhub_id, &start, &end).await?))
+}
+
+/// Itens do calendário do período (lançamentos e empréstimos); também usado pela camada
+/// do calendário do TodoAPP (`/integrations/moneyapp/calendar`).
+pub async fn itens_periodo(
+    st: &AppState,
+    loginhub_id: i32,
+    start: &str,
+    end: &str,
+) -> AppResult<Vec<Value>> {
+    let (inicio, fim) = (data_ou_500(start)?, data_ou_500(end)?);
 
     let lancs = sqlx::query_as::<_, Lanc>(
         "select t.id, t.description, t.occurred_at, t.amount::text as amount, t.type::text as type, t.status::text as status,
@@ -113,7 +124,7 @@ async fn listar(
          from money_transactions t join money_categories c on c.id = t.category_id
          where t.loginhub_id = $1 and t.occurred_at >= $2 and t.occurred_at <= $3",
     )
-    .bind(user.loginhub_id)
+    .bind(loginhub_id)
     .bind(inicio)
     .bind(fim)
     .fetch_all(&st.db)
@@ -124,7 +135,7 @@ async fn listar(
                 (payment_receipt_base64 is not null and payment_receipt_base64 <> '') as has_payment_receipt
          from money_loans where loginhub_id = $1 and date >= $2 and date <= $3",
     )
-    .bind(user.loginhub_id)
+    .bind(loginhub_id)
     .bind(inicio)
     .bind(fim)
     .fetch_all(&st.db)
@@ -169,5 +180,5 @@ async fn listar(
             "hasPaymentReceipt": l.has_payment_receipt,
         }));
     }
-    Ok(Json(itens))
+    Ok(itens)
 }

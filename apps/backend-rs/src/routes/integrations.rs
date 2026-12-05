@@ -7,9 +7,8 @@
 
 use std::collections::HashMap;
 
-use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
@@ -18,10 +17,11 @@ use serde_json::{json, Value};
 
 use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
+use crate::money::error::AppError as MoneyError;
+use crate::money::routes::{calendar as calendario, loans as emprestimos, transactions as transacoes};
 use crate::state::AppState;
 
-/// MoneyAPP = aplicativo 3 no LoginHUB; Astral Wave Label = aplicativo 8.
-const MONEYAPP_APP_ID: i32 = 3;
+/// Astral Wave Label = aplicativo 8 no LoginHUB (o MoneyAPP virou módulo do próprio TodoAPP).
 const ASTRALWAVE_APP_ID: i32 = 8;
 
 pub fn router() -> Router<AppState> {
@@ -61,126 +61,64 @@ fn range(q: &HashMap<String, String>) -> Result<(&str, &str), ApiError> {
     }
 }
 
+/// O financeiro agora mora no próprio TodoAPP (`money_*`): o vínculo é ter dados lá, sob o mesmo id do LoginHUB.
+fn dono_money(user: &AuthUser) -> i32 {
+    i32::try_from(user.login_hub_id).unwrap_or(0)
+}
+
 async fn moneyapp_status(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
-    Ok(Json(
-        json!({ "linked": link(&st, &user.owner_id(), MONEYAPP_APP_ID).await?.is_some() }),
-    ))
+    let tem: bool = sqlx::query_scalar(
+        "select exists(select 1 from money_accounts where loginhub_id = $1) \
+             or exists(select 1 from money_transactions where loginhub_id = $1)",
+    )
+    .bind(dono_money(&user))
+    .fetch_one(&st.db)
+    .await?;
+    Ok(Json(json!({ "linked": tem })))
 }
 
 async fn moneyapp_calendar(
     State(st): State<AppState>,
     user: AuthUser,
     Query(q): Query<HashMap<String, String>>,
-) -> ApiResult<Json<Value>> {
-    let (start, end) = range(&q)?;
-    let Some(app_user_id) = link(&st, &user.owner_id(), MONEYAPP_APP_ID).await? else {
-        return Ok(Json(json!([])));
-    };
-    let key = st.config.bot_service_key.clone().unwrap_or_default();
-
-    let res = st
-        .http
-        .get(format!("{}/api/calendar", st.config.moneyapp_url))
-        .query(&[("start", start), ("end", end)])
-        .header("x-api-key", key)
-        .header("x-user-id", app_user_id.to_string())
-        .send()
-        .await?;
-    if !res.status().is_success() {
-        tracing::error!(status = %res.status(), "MoneyApp backend respondeu erro");
-        return Err(ApiError::Body(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            json!({ "error": "Failed to fetch from MoneyApp" }),
-        ));
-    }
-    Ok(Json(res.json().await?))
+) -> Result<Json<Vec<Value>>, MoneyError> {
+    let (start, end) = range(&q).map_err(|_| MoneyError::bad_request("Missing start or end date"))?;
+    Ok(Json(
+        calendario::itens_periodo(&st, dono_money(&user), start, end).await?,
+    ))
 }
 
-/// Foto de perfil do dono: a do MoneyAPP é a única, para os apps ficarem iguais. Sem vínculo, sem foto
-/// ou com o MoneyAPP fora do ar devolve `{ "foto": null }` e a tela cai na inicial/ícone.
+/// Foto de perfil do dono (Configurações do financeiro). Sem foto devolve `{ "foto": null }` e a tela cai na inicial/ícone.
 async fn moneyapp_foto(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
-    let Some(app_user_id) = link(&st, &user.owner_id(), MONEYAPP_APP_ID).await? else {
-        return Ok(Json(json!({ "foto": null })));
-    };
-    let res = st
-        .http
-        .get(format!("{}/api/perfil/foto", st.config.moneyapp_url))
-        .header(
-            "x-api-key",
-            st.config.bot_service_key.clone().unwrap_or_default(),
-        )
-        .header("x-user-id", app_user_id.to_string())
-        .send()
-        .await;
-    let settings: Value = match res {
-        Ok(r) if r.status().is_success() => r.json().await.unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    let foto = settings
-        .get("foto")
-        .and_then(Value::as_str)
-        .filter(|f| f.starts_with("data:image/"));
+    let row: Option<(Value,)> =
+        sqlx::query_as("select settings from money_user_settings where loginhub_id = $1")
+            .bind(dono_money(&user))
+            .fetch_optional(&st.db)
+            .await?;
+    let foto = row.and_then(|(cfg,)| {
+        cfg.get("foto")
+            .and_then(Value::as_str)
+            .filter(|f| f.starts_with("data:image/"))
+            .map(str::to_string)
+    });
     Ok(Json(json!({ "foto": foto })))
 }
 
-/// Comprovante de um item do calendário do MoneyAPP: id `tx-<uuid>` ou `loan-<uuid>`.
+/// Comprovante de um item do calendário do financeiro: id `tx-<uuid>` ou `loan-<uuid>`.
 async fn moneyapp_receipt(
     State(st): State<AppState>,
     user: AuthUser,
     Path(id): Path<String>,
-) -> ApiResult<Response> {
-    let re = Regex::new(r"^(tx|loan)-([A-Za-z0-9_-]+)$").map_err(ApiError::internal)?;
+) -> Result<Response, MoneyError> {
+    let re = Regex::new(r"^(tx|loan)-([A-Za-z0-9_-]+)$").map_err(MoneyError::from)?;
     let Some(caps) = re.captures(&id) else {
-        return Err(ApiError::Body(
-            StatusCode::BAD_REQUEST,
-            json!({ "error": "Invalid receipt id" }),
-        ));
+        return Err(MoneyError::bad_request("Invalid receipt id"));
     };
-    let resource = if &caps[1] == "tx" {
-        "transactions"
+    if &caps[1] == "tx" {
+        transacoes::enviar_comprovante(&st, dono_money(&user), &caps[2]).await
     } else {
-        "loans"
-    };
-
-    let Some(app_user_id) = link(&st, &user.owner_id(), MONEYAPP_APP_ID).await? else {
-        return Err(ApiError::Body(
-            StatusCode::NOT_FOUND,
-            json!({ "error": "No MoneyApp integration" }),
-        ));
-    };
-    let res = st
-        .http
-        .get(format!(
-            "{}/api/{resource}/{}/receipt",
-            st.config.moneyapp_url, &caps[2]
-        ))
-        .header(
-            "x-api-key",
-            st.config.bot_service_key.clone().unwrap_or_default(),
-        )
-        .header("x-user-id", app_user_id.to_string())
-        .send()
-        .await?;
-    if !res.status().is_success() {
-        let status = StatusCode::from_u16(res.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-        return Err(ApiError::Body(
-            status,
-            json!({ "error": "Failed to fetch receipt" }),
-        ));
+        emprestimos::enviar_recibo(&st, dono_money(&user), &caps[2], false).await
     }
-
-    let content_type = res
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/octet-stream")
-        .to_string();
-    let bytes = res.bytes().await?;
-    Response::builder()
-        .header(header::CONTENT_TYPE, content_type)
-        .header(header::CACHE_CONTROL, "private, max-age=300")
-        .body(Body::from(bytes))
-        .map_err(ApiError::internal)
 }
 
 async fn astralwave_status(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {

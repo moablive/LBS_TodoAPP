@@ -58,7 +58,6 @@ services:
         # Mesma versão do backend, congelada no bundle pelo vite build.
         VITE_APP_VERSION: ${APP_VERSION:-0.0.0}
         VITE_APP_BUILD_DATE: ${APP_BUILD_DATE:-}
-        VITE_MONEYAPP_API_URL: ${VITE_MONEYAPP_API_URL}
     container_name: lbs_todoapp_frontend
     labels:
       awl.camada: front

@@ -384,11 +384,20 @@ async fn comprovante(
     ComprovanteAuth(user): ComprovanteAuth,
     Path(id): Path<String>,
 ) -> AppResult<Response> {
-    let id = uuid_da_url(&id)?;
+    enviar_comprovante(&st, user.loginhub_id, &id).await
+}
+
+/// Comprovante do lançamento (também usado por `/integrations/moneyapp/receipt/tx-<id>`).
+pub(crate) async fn enviar_comprovante(
+    st: &AppState,
+    loginhub_id: i32,
+    id: &str,
+) -> AppResult<Response> {
+    let id = uuid_da_url(id)?;
     let row: Option<(Option<String>, Option<String>)> =
         sqlx::query_as("select receipt_base64, receipt_mime_type from money_transactions where id = $1 and loginhub_id = $2")
             .bind(id)
-            .bind(user.loginhub_id)
+            .bind(loginhub_id)
             .fetch_optional(&st.db)
             .await?;
     let (Some(b64), Some(mime)) = row.unwrap_or((None, None)) else {
