@@ -78,7 +78,7 @@
                         {{ hit.label }}
                       </span>
                       <span class="flex items-center gap-1 text-[11px] text-[var(--muted)] min-w-0">
-                        <img v-if="hit.kind === 'money'" src="/moneyapp-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                        <img v-if="hit.kind === 'money'" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                         <img v-else-if="hit.kind === 'release'" src="/astralwave-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                         <ArrowPathIcon v-else-if="hit.recurring" class="w-3 h-3 shrink-0" />
                         <span class="truncate">{{ hit.sub }}</span>
@@ -110,9 +110,9 @@
           @click="toggleTasksVisibility"
           class="flex items-center gap-2 text-[13px] font-semibold pl-2 pr-3 py-1.5 rounded-xl transition-colors border"
           :class="isTasksVisible ? 'bg-[var(--accent)]/20 border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
-          title="Exibir TodoAPP"
+          title="Exibir tarefas"
         >
-          <img src="/logo/icon-192.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">TodoAPP</span>
+          <img src="/logo/icon-192.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">Tarefas</span>
         </button>
 
         <button
@@ -120,9 +120,9 @@
           @click="toggleMoneyAppVisibility"
           class="flex items-center gap-2 text-[13px] font-semibold pl-2 pr-3 py-1.5 rounded-xl transition-colors border"
           :class="isMoneyAppVisible ? 'bg-[#30d158]/20 border-[#30d158] text-[#30d158]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
-          title="Exibir lançamentos do MoneyAPP"
+          title="Exibir lançamentos do Dinheiro"
         >
-          <img src="/moneyapp-logo.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">MoneyAPP</span>
+          <img src="/logo/icon-192.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">Dinheiro</span>
         </button>
 
         <button
@@ -197,7 +197,7 @@
               :title="occ.task.description"
             >
               <span class="flex items-center gap-1 min-w-0">
-                <img v-if="occ.isMoneyApp" src="/moneyapp-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                 <img v-if="occ.isAstralWave" src="/astralwave-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                 <span v-else-if="isSynced(occ)" class="shrink-0 text-[9px]" title="Sincronizado de um calendário externo">🔗</span>
                 <span class="truncate font-medium">{{ timeLabel(occ.date) }}{{ occ.task.description }}</span>
@@ -282,7 +282,7 @@
                 :title="occ.task.description"
               >
                 <span class="flex items-center gap-1 min-w-0">
-                  <img v-if="occ.isMoneyApp" src="/moneyapp-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                  <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                 <img v-if="occ.isAstralWave" src="/astralwave-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                   <span v-else-if="isSynced(occ)" class="shrink-0 text-[9px]" title="Sincronizado de um calendário externo">🔗</span>
                   <span class="truncate">{{ occ.task.description }}</span>
@@ -350,7 +350,7 @@
                 <span class="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-md" :style="{ backgroundColor: priorityAccentColor(occ.task) }"></span>
                 <div class="pl-2 pr-1 py-1 flex flex-col h-full justify-start pointer-events-none">
                   <span class="font-semibold truncate text-[11px] leading-none mb-0.5 flex items-center gap-1">
-                    <img v-if="occ.isMoneyApp" src="/moneyapp-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                    <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                 <img v-if="occ.isAstralWave" src="/astralwave-logo.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
                     <span v-else-if="isSynced(occ)" class="shrink-0 text-[10px]" title="Sincronizado de um calendário externo">🔗</span>
                     <span class="truncate">{{ occ.task.description }}</span>
@@ -419,8 +419,8 @@
   <div v-if="moneyList" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4" @click.self="moneyList = null">
     <div class="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md border border-white/10 p-6">
       <div class="flex items-center gap-2 mb-1">
-        <img src="/moneyapp-logo.png" class="w-5 h-5 rounded-full" alt="MoneyAPP" />
-        <h3 class="text-lg font-semibold text-white flex-1">Lançamentos do MoneyAPP</h3>
+        <img src="/logo/icon-192.png" class="w-5 h-5 rounded-full" alt="Dinheiro" />
+        <h3 class="text-lg font-semibold text-white flex-1">Lançamentos do Dinheiro</h3>
         <span class="text-[12px] font-bold text-[#30d158] bg-[#30d158]/10 border border-[#30d158]/40 rounded-full px-2.5 py-0.5">
           {{ moneyList.events.length }}
         </span>
@@ -464,10 +464,10 @@
   <div v-if="moneyDetail" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4" @click.self="moneyDetail = null">
     <div class="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md border border-white/10 p-6">
       <div class="flex items-center gap-2.5 mb-5">
-        <img src="/moneyapp-logo.png" class="w-8 h-8 rounded-full" alt="MoneyAPP" />
+        <img src="/logo/icon-192.png" class="w-8 h-8 rounded-full" alt="Dinheiro" />
         <div>
           <h3 class="text-xl font-bold text-white leading-tight">Detalhes da Transação</h3>
-          <p class="text-[11px] font-semibold text-[#30d158] uppercase tracking-wide">MoneyAPP</p>
+          <p class="text-[11px] font-semibold text-[#30d158] uppercase tracking-wide">Dinheiro</p>
         </div>
       </div>
 
@@ -516,12 +516,6 @@
       </div>
 
       <div class="flex justify-end gap-2 mt-5">
-        <button
-          @click="openMoneyApp"
-          class="px-4 py-2 rounded-full text-[13px] font-semibold text-[#30d158] border border-[#30d158]/40 hover:bg-[#30d158]/10 transition-colors"
-        >
-          Abrir no MoneyAPP
-        </button>
         <button
           @click="moneyDetail = null"
           class="px-4 py-2 rounded-full text-[13px] font-semibold bg-[var(--bg-hover)] text-white hover:bg-[var(--bg)] border border-white/10 transition-colors"
@@ -1965,11 +1959,6 @@ function moneyDateLabel(ev: any) {
   return day + time;
 }
 
-function openMoneyApp() {
-  const moneyAppUrl = import.meta.env.VITE_MONEYAPP_API_URL?.replace('/api', '');
-  if (moneyAppUrl) window.open(moneyAppUrl, '_blank');
-}
-
 const receiptView = ref<{ url: string; isPdf: boolean } | null>(null);
 const receiptLoading = ref(false);
 
@@ -2126,7 +2115,7 @@ const iconMap: Record<string, any> = {
 function groupIconInfo(task: any): { img?: string; comp?: any } {
   // A ORIGEM é `layer`, nunca a cor: `categoryColor` hoje é a cor da categoria
   // do item, e um release também tem uma.
-  if (task.layer === 'money') return { img: '/moneyapp-logo.png' };
+  if (task.layer === 'money') return { img: '/logo/icon-192.png' };
   if (task.layer === 'astralwave') return { img: '/astralwave-logo.png' };
   const g = tasksStore.groups.find((gr: any) => gr.id === task.groupId);
   if (!g?.icon) return { comp: ListBulletIcon };

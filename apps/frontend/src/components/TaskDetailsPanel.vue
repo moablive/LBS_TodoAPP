@@ -9,7 +9,7 @@
           <p class="text-[12px] text-[var(--muted)] leading-snug">
             Evento sincronizado de um calendário externo. Título, horário e duração são
             atualizados pelo feed — mudanças feitas aqui voltam atrás na próxima sincronização.
-            Apagar remove o evento só do TodoAPP.
+            Apagar remove o evento só do Não Te Esquece.
           </p>
         </div>
 

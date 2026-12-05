@@ -9,7 +9,7 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-xl font-semibold text-[var(--text)] flex items-center gap-2"><Cog6ToothIcon class="w-5 h-5 text-[var(--accent)]" /> Configurações</h2>
-            <p class="text-[12px] text-[var(--muted)] truncate">{{ emailDoToken() }} · a foto é a do MoneyAPP</p>
+            <p class="text-[12px] text-[var(--muted)] truncate">{{ emailDoToken() }} · a foto é a do seu perfil</p>
           </div>
         </div>
 
@@ -282,7 +282,7 @@
                  ela não assina. -->
             <div v-if="hasMoneyAppLink" class="flex items-center justify-between px-4 py-3">
               <div>
-                <p class="text-[14px] text-[var(--text)] font-medium">Eventos do MoneyAPP</p>
+                <p class="text-[14px] text-[var(--text)] font-medium">Eventos do Dinheiro</p>
                 <p class="text-[12px] text-[var(--muted)]">Exibir faturas e compromissos no calendário</p>
               </div>
               <div class="flex items-center gap-3">

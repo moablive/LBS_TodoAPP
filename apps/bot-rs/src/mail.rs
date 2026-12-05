@@ -164,7 +164,7 @@ pub async fn listar(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         }
     };
     if propostas.is_empty() {
-        app.plain(chat, "📧 Nenhuma proposta de tarefa pendente.\n\nConecte uma caixa na visão E-mail do TodoAPP.").await?;
+        app.plain(chat, "📧 Nenhuma proposta de tarefa pendente.\n\nConecte uma caixa na visão E-mail do Não Te Esquece.").await?;
         return Ok(());
     }
     app.html(chat, &cabecalho_do_resumo(total, propostas.len())).await?;
@@ -205,7 +205,7 @@ pub fn texto_dos_novos(total: i64, emails: &[EmailNovo]) -> String {
         t += &format!("\n{}\n", linha_do_novo(e));
     }
     if total > emails.len() as i64 {
-        t += &format!("\n<i>Mostrando os {} mais recentes; o resto está na visão E-mail do TodoAPP.</i>", emails.len());
+        t += &format!("\n<i>Mostrando os {} mais recentes; o resto está na visão E-mail do Não Te Esquece.</i>", emails.len());
     }
     t
 }

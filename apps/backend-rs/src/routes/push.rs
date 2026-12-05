@@ -71,7 +71,7 @@ async fn subscribe(
     .await?;
 
     // Push de confirmação, para a pessoa ver funcionando no aparelho na hora.
-    let payload = json!({ "title": "TodoAPP", "body": "🔔 Notificações ativadas neste aparelho!", "url": "/" });
+    let payload = json!({ "title": "Não Te Esquece", "body": "🔔 Notificações ativadas neste aparelho!", "url": "/" });
     if let Err(e) = crate::push::send(&st, &body.endpoint, &body.keys.p256dh, &body.keys.auth, payload.to_string().as_bytes()).await {
         tracing::warn!(error = %e, "falha ao enviar push de confirmação");
     }

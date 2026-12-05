@@ -20,8 +20,8 @@ export default defineConfig({
         injectionPoint: undefined,
       },
       manifest: {
-        name: 'TodoAPP',
-        short_name: 'TodoAPP',
+        name: 'Não Te Esquece',
+        short_name: 'Não Te Esquece',
         theme_color: '#0b0f17',
         background_color: '#0b0f17',
         display: 'standalone',

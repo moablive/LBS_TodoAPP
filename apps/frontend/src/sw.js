@@ -14,7 +14,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'TodoAPP', body: '', url: '/' };
+  let data = { title: 'Não Te Esquece', body: '', url: '/' };
   try {
     data = { ...data, ...event.data?.json() };
   } catch {

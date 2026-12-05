@@ -52,7 +52,7 @@ async fn passo1(app: &App, ev: &Ev, st: &mut State) -> anyhow::Result<Flow> {
     if cats.is_empty() {
         app.edit_cb(
             ev,
-            "Você ainda não tem categorias cadastradas no MoneyAPP para esse tipo!",
+            "Você ainda não tem categorias cadastradas no Não Te Esquece para esse tipo!",
             None,
             None,
         )

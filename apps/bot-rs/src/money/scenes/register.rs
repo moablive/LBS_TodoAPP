@@ -288,7 +288,7 @@ async fn passo3(app: &App, ev: &Ev, st: &mut State) -> anyhow::Result<Flow> {
     if st.contas.is_empty() {
         app.reply_plain(
             ev.chat_id,
-            "Você ainda não tem contas cadastradas no MoneyAPP! Crie uma conta no painel web primeiro.",
+            "Você ainda não tem contas cadastradas no Não Te Esquece! Crie uma conta no painel web primeiro.",
         )
         .await?;
         return Ok(Flow::Leave);
@@ -449,7 +449,7 @@ async fn passo6(app: &App, ev: &Ev, st: &mut State) -> anyhow::Result<Flow> {
         }
         app.money.api.post("/transactions", &id, &payload).await?;
         Ok(format!(
-            "✅ Sucesso!\n\nRegistrado no MoneyAPP:\nTipo: Despesa\nConta: {nome_conta}\nData: {}\nHorário: {}\nDesc: {}\nValor: {}",
+            "✅ Sucesso!\n\nRegistrado no Não Te Esquece:\nTipo: Despesa\nConta: {nome_conta}\nData: {}\nHorário: {}\nDesc: {}\nValor: {}",
             data.format("%d/%m/%Y"),
             data.format("%H:%M"),
             st.desc,

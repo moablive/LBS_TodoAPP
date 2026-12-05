@@ -59,7 +59,7 @@ async fn vincular(app: &App, msg: &Message, passe: &str, tg: i64) -> Result<()> 
                 chat,
                 &format!(
                     "✅ <b>Telegram vinculado!</b>\n\n\
-                     Sua conta do TodoAPP (#{loginhub_id}) agora fala com este chat. \
+                     Sua conta do Não Te Esquece (#{loginhub_id}) agora fala com este chat. \
                      Suas tarefas do site e do bot andam juntas, e os lembretes chegam por aqui.\n\n\
                      O que deseja fazer?"
                 ),
@@ -72,7 +72,7 @@ async fn vincular(app: &App, msg: &Message, passe: &str, tg: i64) -> Result<()> 
             app.html(
                 chat,
                 "❌ <b>Este link de vínculo não vale mais.</b>\n\n\
-                 Ele serve uma vez só e expira em 10 minutos. Abra o TodoAPP no navegador, \
+                 Ele serve uma vez só e expira em 10 minutos. Abra o Não Te Esquece no navegador, \
                  entre na sua conta e gere outro em <b>Vincular Telegram</b>.",
             )
             .await?;
@@ -108,7 +108,7 @@ async fn autenticar(app: &App, chat: ChatId, tg: i64) -> Result<bool> {
 
     app.html(
         chat,
-        "🔒 <b>Este bot precisa da sua conta do TodoAPP.</b>\n\n\
+        "🔒 <b>Este bot precisa da sua conta do Não Te Esquece.</b>\n\n\
          Abra <b>https://todo.astralwavelabel.com</b> no navegador, entre na sua conta e use \
          <b>Configurações → Vincular Telegram</b>. O link que aparecer abre esta \
          conversa e conclui sozinho.\n\n\

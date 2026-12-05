@@ -197,7 +197,7 @@ async fn passo1(app: &App, ev: &Ev, st: &mut State) -> anyhow::Result<Flow> {
                 Ok(Flow::Stay)
             }
             0 => {
-                app.reply_plain(ev.chat_id, "Você ainda não tem contas cadastradas no MoneyAPP!")
+                app.reply_plain(ev.chat_id, "Você ainda não tem contas cadastradas no Não Te Esquece!")
                     .await?;
                 Ok(Flow::Leave)
             }

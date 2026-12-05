@@ -229,7 +229,7 @@ async fn alternar_notificacao(app: &App, ev: &Ev) -> anyhow::Result<()> {
 /// Texto e botão do WhatsApp para o link de compartilhamento.
 pub fn montar_compartilhamento(token: &str, senha: &str) -> (String, String) {
     let link = format!("{URL_COMPARTILHAR}/{token}");
-    let texto = format!("Confira as movimentações desta categoria no TodoAPP:\n\n🔗 {link}\n🔑 Senha: {senha}");
+    let texto = format!("Confira as movimentações desta categoria no Não Te Esquece:\n\n🔗 {link}\n🔑 Senha: {senha}");
     let wa = format!("https://api.whatsapp.com/send?text={}", encode_uri_component(&texto));
     (texto, wa)
 }

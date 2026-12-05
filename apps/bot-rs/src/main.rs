@@ -110,7 +110,7 @@ async fn main() -> Result<()> {
 
     tokio::spawn(notify::executar(app.clone()));
     money::cron::iniciar(app.clone());
-    tracing::info!("🤖 TODO Bot (Rust) rodando...");
+    tracing::info!("🤖 Não Te Esquece Bot (Rust) rodando...");
 
     let servico = async {
         if app.no_moabinhoia() {

@@ -6,7 +6,7 @@ use teloxide::types::ReplyMarkup;
 /// Valida o vínculo e mostra o submenu financeiro (`/dinheiro` e saída das cenas).
 pub async fn send_main_menu(app: &App, ev: &Ev) -> anyhow::Result<()> {
     if app.uid(ev).await.is_none() {
-        app.reply_plain(ev.chat_id, "Seu usuário não está vinculado ao TodoAPP!")
+        app.reply_plain(ev.chat_id, "Seu usuário não está vinculado ao Não Te Esquece!")
             .await?;
         return Ok(());
     }

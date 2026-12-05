@@ -139,7 +139,7 @@ function copiar() {
         class="w-full py-4 rounded-2xl font-semibold text-white bg-gradient-to-r from-accent to-primary shadow-lg transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
         @click="emit('concluido')"
       >
-        Continuar para o TodoAPP
+        Continuar para o Não Te Esquece
       </button>
 
       <p class="text-xs text-muted text-center mt-4">

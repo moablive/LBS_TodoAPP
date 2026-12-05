@@ -10,12 +10,12 @@ const version = import.meta.env.VITE_APP_VERSION || '0.0.0';
 const buildDate = import.meta.env.VITE_APP_BUILD_DATE || '';
 
 const title = computed(() => {
-  if (!buildDate) return `TodoAPP v${version}`;
+  if (!buildDate) return `Não Te Esquece v${version}`;
   const d = new Date(buildDate);
   const stamp = Number.isNaN(d.getTime())
     ? buildDate
     : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-  return `TodoAPP v${version} — build de ${stamp}`;
+  return `Não Te Esquece v${version} — build de ${stamp}`;
 });
 // Recarga forçada (20/11/2026, pedido do dono: todo PWA com o botão de recarregar e a versão à vista). O app instalado
 // não tem o botão de recarregar do navegador: o botão ao lado da versão atualiza o service worker, esvazia os caches do app e

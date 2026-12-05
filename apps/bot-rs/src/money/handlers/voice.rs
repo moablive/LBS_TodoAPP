@@ -175,7 +175,7 @@ async fn fluxo(app: &App, ev: &Ev) -> anyhow::Result<()> {
     let Some(user) = app.uid(ev).await else {
         app.reply_plain(
             ev.chat_id,
-            "Seu email não foi encontrado no banco de dados do MoneyAPP!",
+            "Seu email não foi encontrado no banco de dados do Não Te Esquece!",
         )
         .await?;
         return Ok(());

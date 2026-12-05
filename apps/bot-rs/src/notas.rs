@@ -116,7 +116,7 @@ pub async fn listar(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         }
     };
     if total == 0 {
-        app.plain(chat, "📝 Você ainda não tem notas.\n\nCrie a primeira com /nota <texto> ou no app do TodoAPP.").await?;
+        app.plain(chat, "📝 Você ainda não tem notas.\n\nCrie a primeira com /nota <texto> ou no app do Não Te Esquece.").await?;
         return Ok(());
     }
     let linhas: Vec<String> = itens.iter().map(linha_da_nota).collect();
@@ -139,7 +139,7 @@ pub async fn workspaces(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         }
     };
     if total == 0 {
-        app.plain(chat, "🗂️ Você ainda não tem workspaces.\n\nCrie o primeiro no app do TodoAPP, na visão Notas.").await?;
+        app.plain(chat, "🗂️ Você ainda não tem workspaces.\n\nCrie o primeiro no app do Não Te Esquece, na visão Notas.").await?;
         return Ok(());
     }
     let linhas: Vec<String> = itens.iter().map(linha_do_workspace).collect();

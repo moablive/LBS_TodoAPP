@@ -14,8 +14,8 @@
       <div v-if="modoEmail === 'nenhum'" class="bg-surface-raised/60 backdrop-blur-xl border border-white/10 p-10 rounded-[2rem] shadow-modal">
         
         <div class="text-center mb-10">
-          <img src="/favicon.svg" alt="TodoAPP Logo" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
-          <h1 class="text-3xl font-display font-semibold tracking-tight">TodoAPP</h1>
+          <img src="/favicon.svg" alt="Não Te Esquece" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
+          <h1 class="text-3xl font-display font-semibold tracking-tight">Não Te Esquece</h1>
           <p class="text-muted mt-2">Welcome back. Please enter your details.</p>
         </div>
 
@@ -90,7 +90,7 @@
       <!-- Entrada por código de e-mail: pede o e-mail e depois os 6 dígitos. -->
       <div v-else class="bg-surface-raised/60 backdrop-blur-xl border border-white/10 p-10 rounded-[2rem] shadow-modal">
         <div class="text-center mb-8">
-          <img src="/favicon.svg" alt="TodoAPP Logo" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
+          <img src="/favicon.svg" alt="Não Te Esquece" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
           <h1 class="text-2xl font-display font-semibold tracking-tight">Entrar com código</h1>
           <p class="text-muted mt-2 text-sm">
             {{ modoEmail === 'pedir'
@@ -158,7 +158,7 @@
                 ? 'Digite um dos codigos de recuperacao que voce guardou.'
                 : 'Digite o codigo de 6 digitos do seu aplicativo autenticador.' }}
           </p>
-          <GoogleAuthAviso v-if="!usarBackup && !authStore.desafioPorEmail" modo="codigo" emissor="TodoAPP" class="mt-4 text-white" />
+          <GoogleAuthAviso v-if="!usarBackup && !authStore.desafioPorEmail" modo="codigo" emissor="Não Te Esquece" class="mt-4 text-white" />
         </div>
 
         <form @submit.prevent="handleSegundoFator" class="space-y-6">

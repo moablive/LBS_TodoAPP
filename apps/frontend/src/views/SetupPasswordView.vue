@@ -80,9 +80,9 @@ async function handleSubmit() {
       <div class="bg-surface-raised/60 backdrop-blur-xl border border-white/10 p-10 rounded-[2rem] shadow-modal">
 
         <div class="text-center mb-10">
-          <img src="/favicon.svg" alt="TodoAPP" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
+          <img src="/favicon.svg" alt="Não Te Esquece" class="w-20 h-20 mx-auto mb-6 rounded-2xl shadow-lg object-contain bg-white/5 p-1" />
           <h1 class="text-3xl font-display font-semibold tracking-tight">Defina sua senha</h1>
-          <p class="text-muted mt-2">Primeiro acesso ao TodoAPP. Escolha uma senha segura.</p>
+          <p class="text-muted mt-2">Primeiro acesso ao Não Te Esquece. Escolha uma senha segura.</p>
         </div>
 
         <!-- Sem token na URL nao ha o que fazer: o link e a credencial. -->

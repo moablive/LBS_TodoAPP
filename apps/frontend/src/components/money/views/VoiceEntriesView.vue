@@ -307,7 +307,7 @@ const campo = 'w-full bg-m-surface-overlay border border-m-surface-border rounde
       <EmptyState
         v-else-if="!items.length"
         title="Nada por aqui"
-        description="Mande um áudio ao bot do MoneyAPP no Telegram, por exemplo “gastei 150 no mercado”, e ele aparece aqui."
+        description="Mande um áudio ao bot do Não Te Esquece no Telegram, por exemplo “gastei 150 no mercado”, e ele aparece aqui."
       />
 
       <ul v-else class="space-y-3">
