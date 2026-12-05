@@ -104,16 +104,18 @@
       :class="mail.activeMessage ? 'max-md:hidden' : ''"
     >
       <div class="flex flex-wrap items-center gap-2 mb-3">
-        <div class="flex-1 min-w-[140px] bg-[var(--bg-hover)] rounded-md px-3 py-1.5 flex items-center gap-2 border border-white/5">
-          <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
-          <input
-            v-model="mail.filters.q"
-            type="text"
-            placeholder="Buscar e-mails"
-            class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
-            @input="onSearch"
-          />
-        </div>
+        <Teleport to="#busca-slot" defer>
+          <div class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
+            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
+            <input
+              v-model="mail.filters.q"
+              type="text"
+              placeholder="Buscar e-mails"
+              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
+              @input="onSearch"
+            />
+          </div>
+        </Teleport>
         <select
           v-if="mail.accounts.length"
           :value="pastaAtual"

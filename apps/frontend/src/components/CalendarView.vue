@@ -14,7 +14,8 @@
 
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
         <!-- Busca de eventos -->
-        <div class="relative" ref="searchWrapEl">
+        <Teleport to="#busca-slot" defer>
+        <div class="relative w-36 sm:w-64" ref="searchWrapEl">
           <div
             class="flex items-center gap-2 rounded-xl bg-[var(--bg-hover)] border px-2.5 py-1.5 transition-colors"
             :class="searchQuery.trim() ? 'border-[var(--accent)]' : 'border-white/5'"
@@ -26,7 +27,7 @@
               type="text"
               placeholder="Buscar evento…"
               title="Buscar evento (/)"
-              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-28 sm:w-44"
+              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full min-w-0"
               @focus="isSearchOpen = true"
               @keydown.down.prevent="moveSearchCursor(1)"
               @keydown.up.prevent="moveSearchCursor(-1)"
@@ -105,6 +106,7 @@
             </p>
           </div>
         </div>
+        </Teleport>
 
         <button
           @click="toggleTasksVisibility"

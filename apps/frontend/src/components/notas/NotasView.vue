@@ -52,18 +52,17 @@
           </button>
         </div>
 
-        <div class="mb-4">
-          <div class="relative">
-            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+        <Teleport to="#busca-slot" defer>
+          <div class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
+            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
             <input
               v-model="notesStore.searchQuery"
               type="text"
-              placeholder="Search notes..."
-              class="w-full bg-[var(--bg-hover)] border border-transparent rounded-lg py-1.5 pl-9 pr-3 text-[13px] outline-none text-[var(--text)] placeholder-[var(--muted)] focus:border-[var(--accent)]"
-              :class="isSidebarMinimized ? 'opacity-0 cursor-default' : ''"
+              placeholder="Buscar notas"
+              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
             />
           </div>
-        </div>
+        </Teleport>
 
         <!-- Favorites -->
         <div v-if="!isSidebarMinimized && notesStore.favorites.length" class="mb-4">

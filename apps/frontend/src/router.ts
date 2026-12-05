@@ -32,6 +32,13 @@ const router = createRouter({
       meta: { public: true, semSessao: true },
     },
     {
+      // Página de venda: pública. Quem abre a raiz sem sessão cai aqui (ver `beforeEach`).
+      path: '/assine',
+      name: 'assine',
+      component: () => import('./views/AssineView.vue'),
+      meta: { public: true, semSessao: true },
+    },
+    {
       path: '/',
       name: 'dashboard',
       component: () => import('./views/DashboardView.vue'),
@@ -41,6 +48,9 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const authStore = useAuthStore();
+  if (!authStore.isAuthenticated && to.path === '/') {
+    return '/assine';
+  }
   if (!authStore.isAuthenticated && !to.meta.public) {
     return '/login';
   }

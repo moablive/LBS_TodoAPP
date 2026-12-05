@@ -165,7 +165,15 @@ struct ClienteBody {
     afiliado: Option<String>,
     #[serde(default)]
     pedido: Option<String>,
+    /// Módulos escolhidos na página de venda (`tarefas`, `notas`, `email`, `dinheiro`).
+    #[serde(default)]
+    modulos: Option<Vec<String>>,
+    /// `mensal` ou `anual`.
+    #[serde(default)]
+    ciclo: Option<String>,
 }
+
+const MODULOS_VALIDOS: [&str; 4] = ["tarefas", "notas", "email", "dinheiro"];
 
 struct Cliente {
     nome: String,
@@ -174,6 +182,8 @@ struct Cliente {
     documento: String,
     afiliado: Option<String>,
     pedido: Option<String>,
+    modulos: Option<Vec<String>>,
+    ciclo: Option<String>,
 }
 
 fn validar(b: ClienteBody) -> AppResult<Cliente> {
@@ -202,6 +212,23 @@ fn validar(b: ClienteBody) -> AppResult<Cliente> {
     if pedido.as_deref().is_some_and(|p| !pedido_valido(p)) {
         return Err(erro("pedido inválido"));
     }
+    let modulos = match b.modulos {
+        None => None,
+        Some(m) => {
+            let mut limpos: Vec<String> = m.into_iter().map(|x| x.trim().to_lowercase()).collect();
+            limpos.sort();
+            limpos.dedup();
+            if limpos.is_empty() || limpos.iter().any(|x| !MODULOS_VALIDOS.contains(&x.as_str())) {
+                return Err(erro("módulos inválidos"));
+            }
+            Some(limpos)
+        }
+    };
+    let ciclo = match b.ciclo.map(|c| c.trim().to_lowercase()) {
+        None => None,
+        Some(c) if c == "mensal" || c == "anual" => Some(c),
+        Some(_) => return Err(erro("ciclo inválido")),
+    };
     Ok(Cliente {
         nome,
         email,
@@ -209,6 +236,8 @@ fn validar(b: ClienteBody) -> AppResult<Cliente> {
         documento,
         afiliado,
         pedido,
+        modulos,
+        ciclo,
     })
 }
 
@@ -251,11 +280,12 @@ async fn cadastrar(
     // Um cadastro por e-mail: quem volta ao formulário atualiza o que digitou. O `pedido` só é
     // gravado quando vem — a primeira chamada, sem ele, não apaga a referência de uma assinatura anterior.
     sqlx::query(
-        "insert into money_clientes (email, nome, telefone, documento, tipo_documento, afiliado, pedido, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, now())
+        "insert into money_clientes (email, nome, telefone, documento, tipo_documento, afiliado, pedido, modulos, ciclo, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
          on conflict (email) do update set nome = excluded.nome, telefone = excluded.telefone, documento = excluded.documento,
            tipo_documento = excluded.tipo_documento, afiliado = excluded.afiliado, updated_at = now(),
-           pedido = coalesce(excluded.pedido, money_clientes.pedido)",
+           pedido = coalesce(excluded.pedido, money_clientes.pedido),
+           modulos = coalesce(excluded.modulos, money_clientes.modulos), ciclo = coalesce(excluded.ciclo, money_clientes.ciclo)",
     )
     .bind(&c.email)
     .bind(&c.nome)
@@ -264,6 +294,8 @@ async fn cadastrar(
     .bind(tipo)
     .bind(afiliado)
     .bind(c.pedido.filter(|p| !p.is_empty()))
+    .bind(c.modulos)
+    .bind(c.ciclo)
     .execute(&st.db)
     .await?;
     Ok((StatusCode::CREATED, Json(json!({ "ok": true }))))

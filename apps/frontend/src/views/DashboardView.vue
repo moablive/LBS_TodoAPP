@@ -254,10 +254,12 @@
           <input
             v-model="tasksStore.searchQuery"
             type="text"
-            placeholder="Search"
+            placeholder="Buscar tarefas"
             class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
           />
         </div>
+        <!-- Destino da busca das outras visões (calendário, notas, e-mail): todas ficam aqui, à esquerda dos seletores. -->
+        <div id="busca-slot" class="flex items-center"></div>
         <div class="flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
           <button
             v-for="mode in viewModes"
