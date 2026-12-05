@@ -34,14 +34,14 @@ x-hot-reload: &hot-reload
   - /repo/apps/frontend/node_modules
 
 services:
-  lbs_todoapp_frontend:
-    image: lbs_todoapp_frontend_dev
+  naoteesquece_frontend:
+    image: naoteesquece_frontend_dev
     build:
       # `deps` do Dockerfile do front: instala e para antes do `vite build`.
       target: deps
     command: pnpm --filter @todoapp/frontend dev
     environment:
-      DEV_API_TARGET: http://lbs_todoapp_backend:3000
+      DEV_API_TARGET: http://naoteesquece_backend:3000
     volumes: *hot-reload
     ports:
       - "5184:5173"

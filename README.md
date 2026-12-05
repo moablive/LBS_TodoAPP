@@ -480,12 +480,12 @@ awldocs-run cleancachecloudflare.sh   # o script vive no awldocs, nao mais em di
 
 | Container | Base | Porta | Função |
 | --------- | ---- | ----- | ------ |
-| `lbs_todoapp_backend` | Rust (Axum + SQLx) | `3000` (interno) | API REST + healthcheck + sync de calendários |
-| `lbs_todoapp_frontend` | nginx | `80` (interno) | Static assets + reverse proxy `/api/` → backend |
-| `lbs_todoapp_bot` | Rust (teloxide) | `-` | Telegram Bot Worker |
+| `naoteesquece_backend` | Rust (Axum + SQLx) | `3000` (interno) | API REST + healthcheck + sync de calendários |
+| `naoteesquece_frontend` | nginx | `80` (interno) | Static assets + reverse proxy `/api/` → backend |
+| `naoteesquece_bot` | Rust (teloxide) | `-` | Telegram Bot Worker |
 
 > [!IMPORTANT]
-> **Ingress em produção**: O tráfego chega via **Cloudflare Tunnel** diretamente ao `lbs_todoapp_frontend:80` dentro da `awl_network`. Nenhuma porta é exposta ao host.
+> **Ingress em produção**: O tráfego chega via **Cloudflare Tunnel** diretamente ao `naoteesquece_frontend:80` dentro da `awl_network`. Nenhuma porta é exposta ao host.
 
 ---
 
@@ -699,7 +699,7 @@ Para expor o TodoAPP via Cloudflare Tunnel, adicione a seguinte entrada na confi
 | **Subdomain** | `todo` (ou o desejado) |
 | **Domain** | `astralwavelabel.com` |
 | **URL completa** | `todo.astralwavelabel.com` |
-| **Service** | `http://lbs_todoapp_frontend:80` |
+| **Service** | `http://naoteesquece_frontend:80` |
 | **Type** | `HTTP` |
 
 ---
