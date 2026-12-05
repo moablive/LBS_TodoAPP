@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CurrencyDollarIcon } from '@heroicons/vue/24/outline';
+import BuscaPilula from '@/components/BuscaPilula.vue';
 import { nomeDaConta } from '@/lib/money/utils/conta';
 import { computed, onMounted, onUnmounted, ref, shallowRef, triggerRef, watch } from 'vue';
 import { api } from '@/lib/money/api';
@@ -370,12 +372,7 @@ async function handleBulkDelete() {
             <option v-for="e in empresasStore.items" :key="e.id" :value="e.id">{{ e.nome }}</option>
           </select>
           <div class="order-4 sm:order-5 flex-1 sm:flex-none min-w-0">
-            <input 
-              v-model="filterSearch"
-              type="text"
-              placeholder="Buscar..."
-              class="w-full px-4 py-2 rounded-xl border border-m-surface-border bg-m-surface-raised text-sm font-medium text-m-fg shadow-lg focus:outline-none focus:ring-1 focus:ring-m-accent"
-            />
+            <BuscaPilula v-model="filterSearch" :icone="CurrencyDollarIcon" placeholder="Buscar lançamentos" cheia />
           </div>
           <div class="order-6 flex items-center gap-2 w-full sm:w-auto mt-2 sm:mt-0">
             <button

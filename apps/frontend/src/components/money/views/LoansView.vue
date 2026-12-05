@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CurrencyDollarIcon } from '@heroicons/vue/24/outline';
+import BuscaPilula from '@/components/BuscaPilula.vue';
 import MoneyLink from '@/components/money/MoneyLink.vue';
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { refDebounced } from '@vueuse/core';
@@ -175,12 +177,7 @@ function onLoanSaved(status?: string) {
 
         <!-- Filters -->
         <div class="p-3 flex items-center gap-3 bg-m-surface-overlay/20">
-          <input
-            v-model="search"
-            placeholder="Buscar empréstimo…"
-            class="flex-1 min-w-[180px] bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2 text-sm
-                   focus:outline-none focus:ring-2 focus:ring-m-accent/60"
-          />
+          <BuscaPilula v-model="search" :icone="CurrencyDollarIcon" placeholder="Buscar empréstimo" cheia/>
         </div>
       </main>
 

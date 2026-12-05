@@ -15,34 +15,20 @@
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
         <!-- Busca de eventos -->
         <Teleport to="#busca-slot" defer>
-        <div class="relative w-36 sm:w-64" ref="searchWrapEl">
-          <div
-            class="flex items-center gap-2 rounded-xl bg-[var(--bg-hover)] border px-2.5 py-1.5 transition-colors"
-            :class="searchQuery.trim() ? 'border-[var(--accent)]' : 'border-white/5'"
-          >
-            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)] shrink-0" />
-            <input
-              ref="searchInputEl"
-              v-model="searchQuery"
-              type="text"
-              placeholder="Buscar evento…"
-              title="Buscar evento (/)"
-              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full min-w-0"
-              @focus="isSearchOpen = true"
-              @keydown.down.prevent="moveSearchCursor(1)"
-              @keydown.up.prevent="moveSearchCursor(-1)"
-              @keydown.enter.prevent="goToResult(searchResults[searchCursor])"
-              @keydown.esc.prevent.stop="onSearchEscape"
-            />
-            <button
-              v-if="searchQuery"
-              @click="clearSearch()"
-              title="Limpar (Esc)"
-              class="p-0.5 rounded-md text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg)] transition-colors shrink-0"
-            >
-              <XMarkIcon class="w-3.5 h-3.5" />
-            </button>
-          </div>
+        <div class="relative" ref="searchWrapEl">
+          <BuscaPilula
+            ref="searchInputEl"
+            v-model="searchQuery"
+            :icone="CalendarDaysIcon"
+            placeholder="Buscar evento"
+            title="Buscar evento (/)"
+            @focus="isSearchOpen = true"
+            @keydown.down.prevent="moveSearchCursor(1)"
+            @keydown.up.prevent="moveSearchCursor(-1)"
+            @keydown.enter.prevent="goToResult(searchResults[searchCursor])"
+            @keydown.esc.prevent.stop="onSearchEscape"
+            @limpar="clearSearch()"
+          />
 
           <div
             v-if="isSearchOpen && searchQuery.trim().length >= 2"
@@ -659,6 +645,7 @@ import {
   ArrowTopRightOnSquareIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
+  CalendarDaysIcon,
   ListBulletIcon,
   FolderIcon,
   BriefcaseIcon,
@@ -666,6 +653,7 @@ import {
   StarIcon
 } from '@heroicons/vue/24/outline';
 import { CalendarIcon } from '@heroicons/vue/24/solid';
+import BuscaPilula from './BuscaPilula.vue';
 import type { TaskDto, Occurrence } from '../models';
 import { useTasksStore } from '@/stores/tasks';
 import TaskDetailsPanel from './TaskDetailsPanel.vue';
@@ -1453,7 +1441,7 @@ const searchQuery = ref('');
 const isSearchOpen = ref(false);
 const searchCursor = ref(0);
 const searchWrapEl = ref<HTMLElement | null>(null);
-const searchInputEl = ref<HTMLInputElement | null>(null);
+const searchInputEl = ref<{ focus: () => void } | null>(null);
 
 // Sem acento e sem caixa — "reuniao" acha "Reunião".
 function norm(s: unknown) {

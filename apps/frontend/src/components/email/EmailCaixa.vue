@@ -105,16 +105,7 @@
     >
       <div class="flex flex-wrap items-center gap-2 mb-3">
         <Teleport to="#busca-slot" defer>
-          <div class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
-            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
-            <input
-              v-model="mail.filters.q"
-              type="text"
-              placeholder="Buscar e-mails"
-              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
-              @input="onSearch"
-            />
-          </div>
+          <BuscaPilula v-model="mail.filters.q" :icone="EnvelopeIcon" placeholder="Buscar e-mails" @update:model-value="onSearch" />
         </Teleport>
         <select
           v-if="mail.accounts.length"
@@ -316,7 +307,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon } from '@heroicons/vue/24/outline';
+import BuscaPilula from '../BuscaPilula.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailCategory, MailFolderDto, MailMessageSummaryDto } from '@/types/mail';
 import { CATEGORY_CLASS, CATEGORY_LABEL, folderDepth, folderLabel, folderPath, longDate, senderName, shortDate } from '@/components/email/mailFormat';

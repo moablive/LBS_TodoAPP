@@ -249,15 +249,12 @@
 
       <!-- Search fake bar + view switcher -->
       <div class="absolute top-4 right-4 flex items-center gap-2 sm:gap-4 z-30">
-        <div v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'" class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
-          <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
-          <input
-            v-model="tasksStore.searchQuery"
-            type="text"
-            placeholder="Buscar tarefas"
-            class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
-          />
-        </div>
+        <BuscaPilula
+          v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
+          v-model="tasksStore.searchQuery"
+          :icone="iconeDaVisao"
+          placeholder="Buscar tarefas"
+        />
         <!-- Destino da busca das outras visões (calendário, notas, e-mail): todas ficam aqui, à esquerda dos seletores. -->
         <div id="busca-slot" class="flex items-center"></div>
         <div class="flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
@@ -683,6 +680,7 @@ const editingTaskId = ref<string | null>(null);
 
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>('calendar');
+import BuscaPilula from '../components/BuscaPilula.vue';
 const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'list', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
   { id: 'calendar', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
@@ -691,6 +689,7 @@ const viewModes: { id: ViewMode; label: string; icon: any }[] = [
   { id: 'mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
   { id: 'money', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
+const iconeDaVisao = computed(() => viewModes.find((v) => v.id === viewMode.value)?.icon ?? QueueListIcon);
 
 const isTaskDetailsPanelOpen = ref(false);
 const isSettingsModalOpen = ref(false);

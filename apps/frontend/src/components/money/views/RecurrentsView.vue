@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CurrencyDollarIcon } from '@heroicons/vue/24/outline';
+import BuscaPilula from '@/components/BuscaPilula.vue';
 import { computed, onMounted, ref } from 'vue';
 import { api } from '@/lib/money/api';
 import SubscriptionModal from '@/components/money/modals/SubscriptionModal.vue';
@@ -134,11 +136,7 @@ async function toggleStatus(item: SubscriptionItem) {
           </button>
         </div>
         <div class="relative w-full sm:w-auto flex-1 max-w-sm">
-          <input
-            v-model="search"
-            placeholder="Buscar assinatura…"
-            class="w-full bg-m-surface-base border border-m-surface-border rounded-xl pl-4 pr-4 py-2.5 text-sm text-m-fg placeholder-m-muted focus:outline-none focus:ring-1 focus:ring-m-accent transition-shadow"
-          />
+          <BuscaPilula v-model="search" :icone="CurrencyDollarIcon" placeholder="Buscar assinatura" cheia />
         </div>
       </section>
 

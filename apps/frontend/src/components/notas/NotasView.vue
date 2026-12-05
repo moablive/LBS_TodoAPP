@@ -53,15 +53,7 @@
         </div>
 
         <Teleport to="#busca-slot" defer>
-          <div class="bg-[var(--bg-hover)] rounded-md px-3 py-1 flex items-center gap-2 border border-white/5 w-36 sm:w-64">
-            <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)]" />
-            <input
-              v-model="notesStore.searchQuery"
-              type="text"
-              placeholder="Buscar notas"
-              class="bg-transparent border-none outline-none text-[13px] text-[var(--text)] placeholder-[var(--muted)] w-full"
-            />
-          </div>
+          <BuscaPilula v-model="notesStore.searchQuery" :icone="DocumentTextIcon" placeholder="Buscar notas" />
         </Teleport>
 
         <!-- Favorites -->
@@ -645,6 +637,7 @@ import {
   PencilSquareIcon
 } from '@heroicons/vue/24/outline';
 import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
+import BuscaPilula from '../BuscaPilula.vue';
 import TiptapEditor from '@/components/notas/editor/TiptapEditor.vue';
 import { useFotoPerfil } from '@/composables/useFotoPerfil';
 import NoteTreeItem from '@/components/notas/NoteTreeItem.vue';
